@@ -1,4 +1,5 @@
-// Preparation only. This module uses built-ins and retained source/data. It
+// Historical ALIGN-R05 reproduction only; its one-run approval is consumed.
+// This module uses built-ins and retained source/data. It
 // never invokes a shell, credentials, transport, package manager or SDK.
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -19,8 +20,15 @@ export function prepareTargetedUploadBuildSupervisor(){
     object:`pal-p6-targeted-upload-build-r01/source/align-r05-${recipe.source.sha256}.tar.gz`,
     bytes:archive.length,sha256:sha(archive),sha256Base64:createHash('sha256').update(archive).digest('base64'),
     md5Hash:createHash('md5').update(archive).digest('base64'),crc32c:crc32c(archive)};
-  const configuration={...recipe.configuration.value,tags:['pal-align-r05',`source-${source.sha256.slice(0,16)}`]};
+  // Preserve the exact failed R05 body for evidence reproduction. The current
+  // recipe omits images[] to prevent duplicate publication. Do not regenerate
+  // a changed configuration under R05's consumed identity or approval.
+  const {steps,...remaining}=recipe.configuration.value;
+  const configuration={steps,images:[recipe.resources.image],...remaining,
+    tags:['pal-align-r05',`source-${source.sha256.slice(0,16)}`]};
   const config=Buffer.from(JSON.stringify(configuration,null,2)+'\n');
+  if(sha(config)!=='52c7e4b3a0e9c6b2639832b30f6d416d49984f769a6b0d37cb37313939b7a49c')
+    throw Error('P6_HISTORICAL_R05_CONFIG_CHANGED');
   const plan={id:'ALIGN-R05',root,account:'jvpanettiere@gmail.com',project:'pal-safety-hub-staging',projectNumber:'353920863212',region:'us-central1',
     source,image:recipe.resources.image,configSha256:sha(config),configBytes:config.length,
     overallSeconds:1800,requestSeconds:45,normalPolls:50,pollSeconds:25,closurePolls:6,
@@ -46,8 +54,10 @@ export function prepareTargetedUploadBuildSupervisor(){
     for(let at=0;at<encoded.length;at+=6000)transfer.push(`printf '%s' '${encoded.slice(at,at+6000)}' >> '${target}.b64'`);
     transfer.push(`base64 -d '${target}.b64' > '${target}' && test \"$(wc -c < '${target}')\" = '${f.bytes.length}' && test \"$(sha256sum '${target}' | cut -d ' ' -f1)\" = '${f.sha256}'`);
   }
-  return {state:'PREPARED_NATIVE_QUALIFICATION_AND_BUILD_UNRUN',executionApproved:false,deploymentReady:false,
-    plan,configuration,files,transferCommands:transfer.map(line=>`(set +x; umask 077; set -o noclobber; ${line})`),
-    qualificationInvocation:`(cd '${root}' && env -u BASH_ENV -u ENV timeout --signal=TERM --kill-after=5 90 bash --noprofile --norc '${root}/offline-check.sh' --offline-only)`,
-    buildInvocation:`(cd '${root}' && env -u BASH_ENV -u ENV bash --noprofile --norc '${root}/candidate-build.sh' --approve-align-r05)`};
+  return {state:'HISTORICAL_R05_CONSUMED_NOT_EXECUTABLE',executionApproved:false,
+    historicalApprovalConsumed:true,executionReady:false,deploymentReady:false,
+    plan,configuration,files,transferCommands:[],qualificationInvocation:null,buildInvocation:null,
+    historicalTransferCommands:transfer.map(line=>`(set +x; umask 077; set -o noclobber; ${line})`),
+    historicalQualificationInvocation:`(cd '${root}' && env -u BASH_ENV -u ENV timeout --signal=TERM --kill-after=5 90 bash --noprofile --norc '${root}/offline-check.sh' --offline-only)`,
+    historicalBuildInvocation:`(cd '${root}' && env -u BASH_ENV -u ENV bash --noprofile --norc '${root}/candidate-build.sh' --approve-align-r05)`};
 }

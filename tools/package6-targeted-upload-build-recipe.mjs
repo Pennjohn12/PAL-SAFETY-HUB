@@ -120,12 +120,19 @@ function explicitConfiguration(resources,images){
       Object.freeze({id:'record-targeted-upload-image',name:images.docker.reference,
         args:Object.freeze(['pull',resources.image])})
     ]),
-    images:Object.freeze([resources.image]),serviceAccount:resources.buildAccount,
+    // ALIGN-R06 identified the R05 failure: pack --publish had already created
+    // the immutable tag before Cloud Build's images[] attempted a second push.
+    // Keep pack as the only publisher and Docker pull as readback. A future
+    // supervisor must obtain and associate the output digest separately.
+    serviceAccount:resources.buildAccount,
     timeout:'900s',queueTtl:'300s',options:Object.freeze({logging:resources.logging,
       sourceProvenanceHash:Object.freeze(['SHA256'])})
   });
   const text=JSON.stringify(value,null,2)+'\n',bytes=Buffer.from(text);
   return Object.freeze({path:configPath,value,text,bytes:bytes.length,sha256:hash(bytes),
+    publication:Object.freeze({publisher:'pack --publish',automaticCloudBuildPush:false,
+      outputDigestFromBuildResults:false,registryDigestAssociationRequired:true,
+      correctedConfigurationExecuted:false}),
     helperAndBuilderReferencesPinned:true,runImageOverridePinned:true,
     packOptionContractQualified:false,executorQualified:false,
     sourceGenerationQualified:false,loggingAuthorityQualified:false});

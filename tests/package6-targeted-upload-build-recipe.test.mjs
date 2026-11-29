@@ -29,7 +29,9 @@ test('actual archive composes with one explicit build-only argument vector and r
   assert.equal(build.timeout,'900s');assert.equal(build.queueTtl,'300s');
   assert.deepEqual(build.options,{logging:'CLOUD_LOGGING_ONLY',sourceProvenanceHash:['SHA256']});
   assert.equal(Object.hasOwn(build,'logsBucket'),false);
-  assert.deepEqual(build.images,[resources.image]);
+  assert.equal(Object.hasOwn(build,'images'),false);
+  assert.deepEqual(plan.configuration.publication,{publisher:'pack --publish',automaticCloudBuildPush:false,
+    outputDigestFromBuildResults:false,registryDigestAssociationRequired:true,correctedConfigurationExecuted:false});
   assert.equal(resources.image,'us-central1-docker.pkg.dev/pal-safety-hub-staging/pal-reviewed-releases/pal-p6-targeted-upload:source-37976d7478c829ad');
   assert.equal(build.steps.length,2);
   const [packStep,dockerStep]=build.steps;
