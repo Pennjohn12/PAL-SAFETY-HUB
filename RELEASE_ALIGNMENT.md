@@ -1,6 +1,6 @@
 # PAL source and release alignment
 
-Observed November 28, 2026, New York. Initial Hosting/function metadata was captured around 7:27 p.m.; ALIGN-R01 later inspected serving revisions, named storage settings and invocation policies. Findings below distinguish live traffic from newer unused configurations.
+Updated November 29, 2026, New York. The November 28 inventory and ALIGN-R01 inspected serving revisions, named storage settings and invocation policies. ALIGN-R02 subsequently checked the Staging build prerequisites and current Hosting channel. Findings below distinguish live traffic from newer unused configurations.
 
 ## Current status
 
@@ -100,7 +100,7 @@ The scanner preparation script also referenced an omitted source patch. `scanner
 
 **Executed under John's approval, with limitations recorded.** The read-only session collected 61 function entries, 62 Cloud Run services, 65 revision descriptions, four bucket metadata records, six related invocation policies, and file metadata for the two named Hosting versions. Every one of the 62 observed traffic targets maps to a retained revision and immutable image digest. These are configuration observations, not workflow tests or source/image-equivalence proof. Private filtered evidence and hashes remain outside this public repository.
 
-Production's current Hosting release still points to `cdede765df9cab9f`. The fresh Staging channel command exited successfully but its JSON could not be parsed; it was not retried. The independently read immutable Staging version `ce0dcb55fcb37d0d` contains 62 files, but its file metadata does not freshly confirm that it is still the live channel target. Both file lists fit one page. All paths and four selected file hashes per site were retained; this is not a retained hash manifest for every deployed file.
+Production's current Hosting release still points to `cdede765df9cab9f`. R01's Staging channel command exited successfully but its JSON could not be parsed; it was not retried under R01. The separately approved ALIGN-R02 read subsequently confirmed `ce0dcb55fcb37d0d` as Staging's current finalized Hosting version, released August 31 at 00:16:38 UTC. Both R01 file lists fit one page. All paths and four selected file hashes per site were retained; this is not a retained hash manifest for every deployed file.
 
 | Boundary | Staging observation | Production observation | Required work |
 | --- | --- | --- | --- |
@@ -120,11 +120,31 @@ The remaining path omissions are Firebase's reserved `/__/firebase/` initializat
 
 The session stayed read-only after the separately approved Cloud Shell authorization. No application endpoint, live record, object content, SDK/emulator test, installation, build, deployment, traffic/rules/bucket/IAM change or cleanup ran. The Staging channel parsing failure was not retried. A malformed local aggregate-hash projection was discarded without repeating its metadata request. Revision condition fields were unavailable and carry no readiness credit. Remote inspection ended at the conservative browser-view budget; only local reconciliation followed. User tabs and all evidence were preserved, and the owned temporary inspection tab was closed.
 
+### ALIGN-R02 result: build prerequisites
+
+**The approved read-only pass is closed.** It made 21 metadata requests: 16 succeeded, one established that the proposed build account is absent, three account-policy reads failed, and one effective-access evaluation was unavailable. Six public documentation pages and retained installed-tool source were reviewed. No build, deployment, source/image/package transfer, installation, app-data access or permission/settings change ran. No submitted failed request was retried. The filtered metadata transfer matched its remote SHA-256, `d3f7d8890dc979f64dc842f1d60c6ebddd57434c073b4a883628cd44b6d43d58`; private evidence remains outside this repository.
+
+| Verified prerequisite | Result and consequence |
+| --- | --- |
+| Dedicated build identity | `pal-staging-p6-build` does not exist. The current Cloud Build default is the Compute account, which has project Editor. That broad default must not silently replace the proposed dedicated account. |
+| Caller and enabled services | John's eight requested project permissions were returned. Cloud Build, Artifact Registry and Cloud Run APIs are enabled. This does not establish every future resource-specific permission. |
+| Image preservation | `gcf-artifacts` has a DELETE policy for any-tag artifacts older than 86,400 seconds. The pending recipe's destination cannot be relied on to preserve candidate and rollback images. A separate retained destination is proposed; the existing policy has not been changed. |
+| Source bucket | The named source bucket is in US-CENTRAL1, metageneration 2, with locked uniform access, versioning and seven-day soft delete. Its lifecycle can delete noncurrent versions after three newer versions. No object was listed or read; these settings are not an archive-retention guarantee. |
+| Scanner invocation authority | Project IAM names the Staging scanner in `roles/run.invoker`. R01's empty direct initial-callback policy therefore cannot establish lack of invocation permission. Effective deny/conditional authority and actual token audience remain unqualified. |
+| Upload/scanner bucket grants | The vault account has object-user access on the default bucket and object-creator access on quarantine; the scanner has object-admin access on quarantine. These grants do not prove private-upload behavior or normal-file compatibility. |
+| Current Staging Hosting | The current channel is confirmed as finalized `ce0dcb55fcb37d0d`. No Hosting release changed. |
+
+Three service-account policy requests mistakenly used GET; the installed SDK source subsequently confirmed that the method requires POST. Their 404 errors are not evidence that those existing accounts or policies are absent. A supported Policy Troubleshooter request returned `SERVICE_DISABLED`; that API was not enabled and the remaining proposed evaluations were skipped. Both limitations are recorded without claiming effective-access acceptance.
+
+Installed gcloud 592.0.0 source shows that local submission generates a randomized source object name, records the returned object generation, creates a build and uses the returned operation metadata to identify it. Asynchronous submission avoids automatic log streaming; cancellation addresses a specified build. This source review does not qualify actual transport retry/lost-acknowledgement behavior, source creation preconditions, cancellation completion, dependency execution or image startup. No unchanged passing suite was repeated.
+
 ### Next executable boundary
 
-The next request is **ALIGN-R02, a consolidated Staging build-authority and command preflight**, not a deployment request. Its exact private record must pin this source checkpoint, the retained comparison and existing tools. It covers the missing targeted account/project/bucket/repository authority checks, the existing build-tool submission/cancellation contract, and current official build/pricing guidance. A fresh Staging current-channel read is included because R01 did not establish that result. No successful R01 function/service/revision or invocation-policy read needs repeating.
+**ALIGN-R03 is the proposed Staging build-foundation setup, not a build or deployment.** The exact private request defines a new dedicated build account, a separate `pal-reviewed-releases` Docker repository with immutable tags and no automatic cleanup, and three minimal grants: source-read access restricted to the prepared upload prefix, writer access to the new repository, and Staging build logging. Existing app buckets, runtime accounts, the current repository and Production remain unchanged. Fresh absence/authority checks and supported request-schema verification precede any write. Unexpected state stops the affected operation rather than adopting an existing resource or broadening permissions.
 
-The existing targeted-upload source and recipe are still explicitly not execution-ready. The proposed build account/destinations, source transfer receipt, frozen dependency/lifecycle behavior, bounded supervision/cancellation and image/startup acceptance are not all qualified. The source recipe is a plan, not authorization to run it. Missing implementation or qualification must be completed before an exact build/transfer approval is offered. The same constraint applies to the ordinary Staging services and Production account-service promotion.
+This proposal is prepared but **not approved or run**. It permits at most five named mutations under a separate approval, with exact verification and preserved evidence. Partial completion does not authorize automatic deletion or rollback. Source transfer, build execution, deployment and runtime acceptance remain separate pending actions.
+
+The existing targeted-upload source and recipe remain explicitly not execution-ready. The recipe must eventually bind the approved preserved destination; source transfer receipt, frozen dependency/lifecycle behavior, bounded supervision/cancellation and image/startup acceptance remain unfinished or unqualified. The source recipe is a plan, not authorization to run it. The same constraints apply to the ordinary Staging services and Production account-service promotion.
 
 ## Still needed before a deployment can be prepared
 
