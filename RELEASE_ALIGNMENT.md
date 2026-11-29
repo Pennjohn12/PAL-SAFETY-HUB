@@ -211,13 +211,31 @@ The image metadata reports 482,541,869 bytes and upload time 07:43:10 UTC. Its r
 
 The filtered report is 58,697 bytes, SHA-256 `d206ea3f0494f4da478c09ee8eb033ef17440a1ca79145f10560b7fc2da9e891`. The 1,627-byte remote manifest matched `694ad02ddce1d8975c192f63b4cf40d890821ca1d531bb673aaaf03d48469141`, covering 13 files / 429,944 bytes before the manifest itself. Tokens and temporary shell variables were cleared; the original terminal returned to its prompt. All evidence, the source object and candidate image remain preserved. R07 made no cloud mutation and did not run an image, deployment or app-data operation.
 
-### Next approval: qualify the existing image together
+### ALIGN-R08: isolated job succeeded; required log acceptance remains open
 
-**ALIGN-R08 is prepared and unrun.** One time-bounded Cloud Build qualification job would use the existing dedicated account and pinned Docker helper to pull the exact candidate digest, inspect its launcher metadata, start it once without external networking, compare all 11 source files and three direct dependency versions, make one synthetic loopback request proving the disabled upload gate, and stop its owned container. It neither rebuilds nor publishes an image. No host credential mount, exposed port, live record/object operation, deployment, activation or permission change is included. The app receives no cloud credentials; retention and retry stay disabled.
+**Executed once on November 29 under John's exact approval.** All 55 input pins matched. The six approved Docker command references were reviewed, and the three exact inputs transferred with matching checksums into a fresh private folder. All nine native Bash/jq safety cases passed using fake transport and no credentials or network. The real supervisor then submitted one qualification job using the existing dedicated account, pinned helper and preserved image digest.
 
-The candidate container is constrained to one CPU, 512 MiB, 128 processes, read-only root, a 64 MiB temporary filesystem, dropped capabilities and no added privileges. Its enclosing job has a 600-second limit and 300-second queue limit. The observer reuses the reviewed build/request association and separately verified cancellation closure. A lost or mismatched create acknowledgement never authorizes a guessed cancellation or another submission. One scoped log read must contain the probe and confirmed shutdown outcomes before acceptance.
+The admitted configuration checks launcher metadata, all 11 source files, Node and three direct-package versions; starts the image once; makes one synthetic disabled-upload request; and stops its associated container. The candidate has no external networking, host credential mounts or exposed ports, and uses one CPU, 512 MiB, 128 processes, a read-only root, 64 MiB temporary filesystem and dropped capabilities. Upload activation, retention and retry remain disabled. The enclosing job's limits are 600 seconds execution and 300 seconds queue.
 
-Three new built-in-only local checks passed (381.1978 ms), using injected filesystem/HTTP data and the actual generated source manifest. They cover changed source, wrong package/runtime, escaped package paths, activation and false HTTP success. Review corrected literal shell-text replacement and kept the submitted Cloud Build script free of dollar substitutions; the final affected composition check passed (126.6971 ms). These are preparation checks, not image execution. The nine native fake-transport cases and actual qualification job have **not** run. R08 requires its own exact approval, including the small paid worker job; R07 authorized metadata/log reads only.
+| R08 milestone | Observed result |
+| --- | --- |
+| Native supervisor checks | **9/9 passed**, including lost acknowledgement, wrong ownership/configuration, observation/closure failures, failed job, false success and missing worker evidence. |
+| Isolated managed job | `0311dc95-20ec-4dfb-9b91-ca8f1f76df15`: **SUCCESS**, with its one `qualify-existing-image` step also **SUCCESS**. Created 13:49:56 UTC; finished 13:51:10 UTC. |
+| Required probe and container-stop receipts | **Still open.** The single permitted log read returned an empty page with a continuation marker. R08 prohibited continuation; no second log read occurred. |
+| Supervisor and job closure | Supervisor exited at 13:51:29 UTC with `IMAGE_EVIDENCE_UNCONFIRMED` / `TERMINAL_SUCCESS`. Six API requests, one job create, zero uploads/cancels/retries. |
+| Live application | No rebuild, new image publication, deployment, traffic change, permission change, application-data operation or cleanup. |
+
+The successful exact job is meaningful execution evidence. It does **not** replace the separately required probe and shutdown log receipts, and those detailed assertions are not checked off yet. The existing source/image association remains valid; R05's earlier overall failure remains historical. No image rerun is proposed to fill this evidence gap.
+
+The retained report is 17,985 bytes, SHA-256 `a751e497b57c7aff9c6d4e3a3aa9bfd061f442f10f327460ddb9e63e3c30b551`. The complete remote manifest is 12,151 bytes, SHA-256 `90efea5ea86d911f7deaa410ac03cd1d2f3bcb929d47e165075148dcb13c4b04`, covering 70 files / 615,929 bytes before the manifest itself. Both copies matched the remote lengths and hashes. Evidence capture closed at 13:53:54 UTC. The owned monitor closed, original tab and all evidence were preserved; the original tab subsequently displayed disconnected. The job was already terminal and the supervisor had returned. No process or test was restarted.
+
+The earlier three local preparation checks and final affected composition check are reused unchanged. They were not rerun for this result. The new native cases above are fake-transport checks, distinct from the actual isolated managed job.
+
+### Next approval: read the existing successful job's evidence
+
+**ALIGN-R09 is prepared and unrun.** The retained R07 read-only reader has been narrowed to this one R08 job and its 13:49:56–13:51:12 UTC execution window, with at most four continuation pages of 500 entries and an unchanged filter. A repeated continuation token stops before another dispatch. It transfers one 5,936-byte reader, verifies its checksum and native syntax, and makes at most four bounded log requests. No image metadata read, image execution, job creation, rebuild or deployment is included. The script and exact transfer round-trip were reviewed locally; its native syntax check and cloud invocation have not run.
+
+R09 will compare the returned probe and stop receipts against the already admitted R08 configuration. Missing, incomplete or mismatched evidence remains open. A later successful receipt review would qualify this isolated candidate check only; private-upload compatibility, live authority/scanner bindings and the full document journey remain separate acceptance gates. The fresh approval is necessary because R08 explicitly allowed only one log page and no retry.
 
 ## Still needed before a deployment can be prepared
 
