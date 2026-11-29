@@ -19,6 +19,8 @@
       "firestore.rules",
       "storage.rules",
       "functions/**",
+      "functions*/**",
+      "scanner/**",
       "SECURITY_RULES_NOTES.md",
       "PAL_ORIENTATION_AI_VIDEO_PLAN.md",
       "PAL_Orientation_Canva_Narration.txt",
@@ -34,7 +36,19 @@
       "**/*.zip",
       "**/*.map",
       "files.zip",
-      "PAL-projects-updated.html"
+      "PAL-projects-updated.html",
+      "PAL_CONTROL/**",
+      "tests/**",
+      "tools/**",
+      "output/**",
+      "outputs/**",
+      "tmp/**",
+      "review_materials_tmp/**",
+      "release/**",
+      "jobsiteresources-site/**",
+      "maintenance/**",
+      "**/*.rules",
+      "**/firebase-debug*.log"
     ],
     "headers": [
       {
@@ -50,7 +64,7 @@
           },
           {
             "key": "Referrer-Policy",
-            "value": "strict-origin-when-cross-origin"
+            "value": "no-referrer"
           },
           {
             "key": "X-Frame-Options",
@@ -97,7 +111,32 @@
           },
           {
             "key": "Referrer-Policy",
-            "value": "strict-origin-when-cross-origin"
+            "value": "no-referrer"
+          }
+        ]
+      },
+      {
+        "source": "/",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, max-age=0"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "geolocation=(), microphone=(), camera=(self), payment=()"
           }
         ]
       }

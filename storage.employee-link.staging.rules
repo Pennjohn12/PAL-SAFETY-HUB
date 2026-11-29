@@ -1,0 +1,136 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userEmail() {
+      return signedIn() && request.auth.token.email != null
+        ? request.auth.token.email
+        : '';
+    }
+
+    function profile() {
+      return signedIn()
+        ? firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data
+        : {};
+    }
+
+    function activeProfile() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && profile().disabled != true
+        && profile().role != 'disabled'
+        && profile().accessLevel != 'disabled'
+        && (!('accountState' in profile()) || profile().accountState == 'active');
+    }
+
+    function isBootstrapAdmin() {
+      return signedIn() && request.auth.token.email_verified == true && userEmail() in [
+        'jvpanettiere@gmail.com',
+        'jvpanettiere@outlook.com',
+        'adilorenzo@palcorp.com',
+        'jpanettiere@palcorp.com',
+        'john.panettiere@palcorp.com',
+        'pennj@palcorp.com'
+      ];
+    }
+
+    function isAdmin() {
+      return activeProfile() && (
+        isBootstrapAdmin() ||
+        profile().admin == true ||
+        profile().isAdmin == true ||
+        profile().role in ['admin', 'administrator', 'owner'] ||
+        profile().accessLevel in ['admin', 'owner']
+      );
+    }
+
+    function isOffice() {
+      return activeProfile() && (
+        isAdmin() ||
+        profile().role in ['office', 'project manager', 'project_manager'] ||
+        profile().accessLevel == 'office'
+      );
+    }
+
+    function isStaff() {
+      return activeProfile() && (
+        isOffice() ||
+        profile().role in ['foreman', 'supervisor'] ||
+        profile().accessLevel in ['foreman', 'supervisor']
+      );
+    }
+
+    function projectData(projectId) {
+      return firestore.get(/databases/(default)/documents/projects/$(projectId)).data;
+    }
+
+    function isProjectMember(projectId) {
+      return activeProfile() && (
+        isOffice() ||
+        projectData(projectId).createdBy == request.auth.uid ||
+        (projectData(projectId).memberUids is list && request.auth.uid in projectData(projectId).memberUids) ||
+        (projectData(projectId).memberEmails is list && userEmail() in projectData(projectId).memberEmails) ||
+        (projectData(projectId).foremanUids is list && request.auth.uid in projectData(projectId).foremanUids) ||
+        (projectData(projectId).foremanEmails is list && userEmail() in projectData(projectId).foremanEmails)
+      );
+    }
+
+    function isSafeUpload(maxBytes) {
+      return request.resource != null
+        && request.resource.size < maxBytes
+        && request.resource.contentType.matches('image/.*|application/pdf|application/msword|application/vnd.openxmlformats-officedocument.wordprocessingml.document|text/html|text/plain');
+    }
+
+    match /projects/{projectId}/{folder}/{fileName} {
+      allow read: if isProjectMember(projectId);
+      allow write: if isProjectMember(projectId) && folder in [
+        'docs',
+        'photos',
+        'dailyReports',
+        'jhaUploads'
+      ] && isSafeUpload(25 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId}/dailyReports/{reportId}/{fileName} {
+      allow read: if isProjectMember(projectId);
+      allow write: if isProjectMember(projectId) && isSafeUpload(25 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    match /employees/{employeeId}/certifications/{fileName} {
+      allow read: if isOffice();
+      allow write: if isOffice() && isSafeUpload(25 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    match /newHireIntakes/{intakeId}/{folder}/{fileName} {
+      allow read: if isOffice();
+      // Public intake uploads use server-created, one-file resumable grants and
+      // never receive direct client Storage permission.
+      allow write: if isOffice() && isSafeUpload(25 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    match /quarantine/newHireIntakes/{intakeId}/{folder}/{fileName} {
+      // Quarantined public files are inaccessible to every browser, including
+      // Office. Only trusted backend validation/cleanup may touch this path.
+      allow read, write, delete: if false;
+    }
+
+    // Package 8 browser namespaces remain backend-only.
+    match /employeeIdentityLinks/{path=**} { allow read, write: if false; }
+    match /employeeIdentityClaims/{path=**} { allow read, write: if false; }
+    match /employeeIdentityOperations/{path=**} { allow read, write: if false; }
+    match /employeeIdentityAudit/{path=**} { allow read, write: if false; }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

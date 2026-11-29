@@ -1,0 +1,11 @@
+{
+  "name": "pal-package9-factor-emulator-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frozen local-only dependency boundary for the Package 9 Firestore emulator matrix.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@google-cloud/firestore": "7.7.0",
+    "firebase-admin": "12.7.0"
+  }
+}

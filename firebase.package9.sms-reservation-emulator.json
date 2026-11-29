@@ -1,0 +1,19 @@
+{
+  "firestore": {
+    "rules": "firestore.package9.sms-reservation-demo.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8103
+    },
+    "hub": {
+      "host": "127.0.0.1",
+      "port": 4423
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}

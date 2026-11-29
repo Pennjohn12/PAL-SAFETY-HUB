@@ -1,0 +1,185 @@
+# SOURCE PREPARATION ONLY. Invocation consumes one exact approval, including failure.
+# No preparation/probe switch. No download, CLI launcher, credential inheritance or bulk deletion.
+param([switch]$ApprovedPairedSyntheticRules,[switch]$ApprovedExactSyntheticCleanup,
+  [string]$Executor='', [string]$ExpectedSourceHash='', [string]$PlanFile='', [string]$PlanSha256='')
+$ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+if(-not $ApprovedPairedSyntheticRules -or -not $ApprovedExactSyntheticCleanup -or $Executor -cne 'CONTROL_ROOM' -or
+  $ExpectedSourceHash -cnotmatch '\A[a-f0-9]{64}\z' -or $PlanSha256 -cnotmatch '\A[a-f0-9]{64}\z'){
+  Write-Output 'P6_LOCAL_STOP|EXACT_APPROVAL_REQUIRED';exit 1
+}
+$repo='C:\Users\JVPAN\OneDrive\Documents\GitHub\PAL-SAFETY-HUB'
+$root='C:\Users\JVPAN\AppData\Local\Temp\pal-p6-same-version-rules-r01'
+$node='C:\Users\JVPAN\AppData\Local\PAL-Security-Tools\node-v22.23.2\node-v22.23.2-win-x64\node.exe'
+$pwsh='C:\Users\JVPAN\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe'
+$entry=Join-Path $repo 'tools\package6-client-server-rules-local-host.mjs'
+$clock=[Diagnostics.Stopwatch]::StartNew();$job=$null;$process=$null;$outTask=$null;$errTask=$null;$code=1;$stage='PREFLIGHT';$workspaceOwned=$false
+function Require-PlainPath([string]$name){
+  $full=[IO.Path]::GetFullPath($name);$cursor=$full
+  while($cursor){
+    $item=Get-Item -LiteralPath $cursor -Force
+    if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'REPARSE_PATH'}
+    $parent=[IO.Path]::GetDirectoryName($cursor);if($parent -ceq $cursor){break};$cursor=$parent
+  }
+  return $full
+}
+function Require-Pin([string]$name,[long]$bytes,[string]$hash){
+  if($clock.ElapsedMilliseconds -ge 240000){throw 'SUPERVISOR_TIMEOUT'}
+  $full=Require-PlainPath $name;$item=Get-Item -LiteralPath $full -Force
+  if($item.PSIsContainer -or $item.Length -ne $bytes -or (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash){throw 'PIN_MISMATCH'}
+}
+function Write-NewText([string]$name,[string]$value){
+  $stream=[IO.File]::Open($name,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read)
+  try{$bytes=[Text.UTF8Encoding]::new($false).GetBytes($value);$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+}
+try{
+  if($PSCommandPath -cne (Join-Path $repo 'tools\package6-client-server-rules-local-run.ps1') -or
+    (Get-FileHash -LiteralPath $PSCommandPath).Hash.ToLowerInvariant() -cne $ExpectedSourceHash){throw 'SUPERVISOR_PIN'}
+  Require-Pin $pwsh 301360 '2a6769a3330dc1084d0154bfde7d164ab750ca7f700f313f9d417c1be78b2233'
+  if([Environment]::ProcessPath -cne $pwsh){throw 'POWERSHELL_HOST'}
+  Require-Pin $node 86997320 '0d0f5e39f9f3d9587bc19f73eab3c2c9c4903fd02d6dbf9c853dd81b3d95fad4'
+  $PlanFile=Require-PlainPath $PlanFile
+  if((Get-Item -LiteralPath $PlanFile).Length -gt 8388608 -or (Get-FileHash -LiteralPath $PlanFile).Hash.ToLowerInvariant() -cne $PlanSha256){throw 'PLAN_PIN'}
+  $plan=[IO.File]::ReadAllText($PlanFile)|ConvertFrom-Json
+  if($plan.schemaVersion -ne 1 -or $plan.root -cne $root.Replace('\','/') -or $plan.node -cne $node.Replace('\','/') -or
+    $plan.version -cne 'e96b265e1c1398b75c33ae71bcf6099910d03cf6ed48f57aeb3b9b953b0e4903' -or
+    $plan.project -cne 'demo-pal-p6-same-version-r01' -or $plan.matrixMs -ne 120000 -or $plan.supervisorMs -ne 240000 -or
+    $plan.ports.firestore -ne 8097 -or $plan.ports.webchannel -ne 8098 -or $plan.ports.websocket -ne 9151 -or $plan.ports.storage -ne 9201){throw 'PLAN_SCOPE'}
+  foreach($pin in $plan.files){
+    # Actual cache modules are rehashed by the host's CJS/ESM load hooks.
+    if(-not $pin.path.StartsWith('C:/Users/JVPAN/.cache/firebase/tools/lib/node_modules/') -or $pin.path -cin @($plan.cliEntry,$plan.registryEntry)){
+      Require-Pin $pin.path $pin.bytes $pin.sha256
+    }
+  }
+  foreach($required in @($entry,(Join-Path $repo 'tools\package6-client-server-rules-local-host-source.mjs'))){
+    if(@($plan.files|Where-Object{$_.path -ceq $required.Replace('\','/')}).Count -ne 1){throw 'HOST_SOURCE_PIN_REQUIRED'}
+  }
+  if(Test-Path -LiteralPath $root){throw 'ROOT_OCCUPIED'}
+  $null=Require-PlainPath (Split-Path $root -Parent)
+  # Observe every local TCP listener, including IPv6/wildcard conflicts. No bind/probe.
+  foreach($listener in [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()){
+    if($listener.Port -in @(8097,8098,9151,9201)){throw 'PORT_OCCUPIED'}
+  }
+  $stage='FRESH_WORKSPACE'
+  $null=New-Item -ItemType Directory -Path $root -ErrorAction Stop
+  $workspaceOwned=$true
+  $acl=[Security.AccessControl.DirectorySecurity]::new();$acl.SetAccessRuleProtection($true,$false)
+  $owner=[Security.Principal.WindowsIdentity]::GetCurrent().User;$acl.SetOwner($owner)
+  foreach($sid in @($owner,[Security.Principal.SecurityIdentifier]::new('S-1-5-18'),[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))){
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+  }
+  Set-Acl -LiteralPath $root -AclObject $acl
+  Write-NewText (Join-Path $root 'RUN_STARTED') ('One invocation '+[DateTime]::UtcNow.ToString('o'))
+  foreach($name in @('candidate','home','temp','appdata','localappdata')){$null=[IO.Directory]::CreateDirectory((Join-Path $root $name))}
+  Write-NewText (Join-Path $root 'approved-plan.json') ([IO.File]::ReadAllText($PlanFile))
+  # Windows Job membership is kernel-maintained, so descendants cannot escape
+  # between PID sampling intervals. The host waits for GO until assignment succeeds.
+  $stage='JOB_SETUP'
+  Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+public sealed class P6RulesJob : IDisposable {
+ [StructLayout(LayoutKind.Sequential)] struct BasicLimits {public long PerProcess,PerJob;public uint Flags;public UIntPtr Min,Max;public uint Active;public UIntPtr Affinity;public uint Priority,Scheduling;}
+ [StructLayout(LayoutKind.Sequential)] struct IoCounters {public ulong ReadOps,WriteOps,OtherOps,ReadBytes,WriteBytes,OtherBytes;}
+ [StructLayout(LayoutKind.Sequential)] struct ExtendedLimits {public BasicLimits Basic;public IoCounters Io;public UIntPtr ProcessMemory,JobMemory,PeakProcessMemory,PeakJobMemory;}
+ [StructLayout(LayoutKind.Sequential)] struct Accounting {public long User,Kernel,PeriodUser,PeriodKernel;public uint Faults,Total,Active,Terminated;}
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CreateJobObject(IntPtr attributes,string name);
+ [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetInformationJobObject(IntPtr job,int type,IntPtr value,uint length);
+ [DllImport("kernel32.dll",SetLastError=true)] static extern bool QueryInformationJobObject(IntPtr job,int type,IntPtr value,uint length,IntPtr returned);
+ [DllImport("kernel32.dll",SetLastError=true)] static extern bool AssignProcessToJobObject(IntPtr job,IntPtr process);
+ [DllImport("kernel32.dll",SetLastError=true)] static extern bool TerminateJobObject(IntPtr job,uint code);
+ [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+ IntPtr handle;
+ public P6RulesJob(){handle=CreateJobObject(IntPtr.Zero,null);if(handle==IntPtr.Zero)throw new Exception("JOB_CREATE");
+  var limits=new ExtendedLimits();limits.Basic.Flags=0x2000; // KILL_ON_JOB_CLOSE; no breakaway.
+  int size=Marshal.SizeOf(limits);IntPtr p=Marshal.AllocHGlobal(size);try{Marshal.StructureToPtr(limits,p,false);if(!SetInformationJobObject(handle,9,p,(uint)size))throw new Exception("JOB_LIMIT");}finally{Marshal.FreeHGlobal(p);}}
+ public void Assign(IntPtr process){if(!AssignProcessToJobObject(handle,process))throw new Exception("JOB_ASSIGN");}
+ public uint Active(){int size=Marshal.SizeOf(typeof(Accounting));IntPtr p=Marshal.AllocHGlobal(size);try{if(!QueryInformationJobObject(handle,1,p,(uint)size,IntPtr.Zero))throw new Exception("JOB_QUERY");return Marshal.PtrToStructure<Accounting>(p).Active;}finally{Marshal.FreeHGlobal(p);}}
+ public int[] Pids(){int size=8+IntPtr.Size*32;IntPtr p=Marshal.AllocHGlobal(size);try{if(!QueryInformationJobObject(handle,3,p,(uint)size,IntPtr.Zero))throw new Exception("JOB_PID_QUERY");int count=Marshal.ReadInt32(p,4);if(count<0||count>32)throw new Exception("JOB_PID_CAP");var result=new int[count];for(int i=0;i<count;i++)result[i]=checked((int)Marshal.ReadIntPtr(p,8+i*IntPtr.Size).ToInt64());return result;}finally{Marshal.FreeHGlobal(p);}}
+ public void Stop(){if(!TerminateJobObject(handle,97))throw new Exception("JOB_TERMINATE");}
+ public void Dispose(){if(handle!=IntPtr.Zero){CloseHandle(handle);handle=IntPtr.Zero;}}
+}
+public sealed class P6CappedStream {
+ public volatile bool Exceeded;public long Bytes;
+ public async Task Copy(Stream input,string path){using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){byte[] buffer=new byte[8192];int count;while((count=await input.ReadAsync(buffer,0,buffer.Length))>0){if(Bytes+count>2097152){Exceeded=true;return;}await output.WriteAsync(buffer,0,count);Bytes+=count;}await output.FlushAsync();}}
+}
+'@
+  $job=[P6RulesJob]::new()
+  $info=[Diagnostics.ProcessStartInfo]::new();$info.FileName=$node;$info.UseShellExecute=$false;$info.CreateNoWindow=$true
+  $info.WorkingDirectory=$root;$info.RedirectStandardInput=$true;$info.RedirectStandardOutput=$true;$info.RedirectStandardError=$true
+  foreach($arg in @($entry,(Join-Path $root 'approved-plan.json'),$PlanSha256)){$info.ArgumentList.Add($arg)}
+  $info.Environment.Clear()
+  $environment=@{
+    SystemRoot=$env:SystemRoot;WINDIR=$env:WINDIR;PATH=((Split-Path $plan.java -Parent)+';'+(Split-Path $node -Parent));CI='1';NO_UPDATE_NOTIFIER='1';
+    HOME=(Join-Path $root 'home');USERPROFILE=(Join-Path $root 'home');TEMP=(Join-Path $root 'temp');TMP=(Join-Path $root 'temp');
+    APPDATA=(Join-Path $root 'appdata');LOCALAPPDATA=(Join-Path $root 'localappdata');XDG_CONFIG_HOME=(Join-Path $root 'home');
+    GOOGLE_CLOUD_PROJECT=$plan.project;GCLOUD_PROJECT=$plan.project;FIREBASE_CONFIG=('{"projectId":"'+$plan.project+'","storageBucket":"'+$plan.project+'.appspot.com"}');
+    FIRESTORE_EMULATOR_HOST='127.0.0.1:8097';FIREBASE_STORAGE_EMULATOR_HOST='127.0.0.1:9201';
+    STORAGE_EMULATOR_BINARY_PATH=$plan.storageJar;FIRESTORE_EMULATOR_BINARY_PATH=$plan.firestoreJar;
+    PAL_APPROVED_P6_SAME_VERSION_RULES='CONTROL_ROOM_ONE_RUN';PAL_P6_SAME_VERSION_ROOT=$plan.root;
+    METADATA_SERVER_DETECTION='none'
+  }
+  foreach($key in $environment.Keys){$info.Environment[$key]=[string]$environment[$key]}
+  $stage='HOST';$process=[Diagnostics.Process]::new();$process.StartInfo=$info
+  if(-not $process.Start()){throw 'HOST_START'}
+  # No child can start before host's GO gate. Assignment failure kills only this
+  # exact Process handle; never search for/adopt a PID or executable by name.
+  try{$job.Assign($process.Handle)}catch{
+    if(-not $process.HasExited){$process.Kill();if(-not $process.WaitForExit(5000)){$code=97;throw 'UNASSIGNED_HOST_STOP_UNCERTAIN'}};throw
+  }
+  $stdout=[P6CappedStream]::new();$stderr=[P6CappedStream]::new()
+  $outTask=$stdout.Copy($process.StandardOutput.BaseStream,(Join-Path $root 'host.stdout'))
+  $errTask=$stderr.Copy($process.StandardError.BaseStream,(Join-Path $root 'host.stderr'))
+  $process.StandardInput.Write("GO $PlanSha256`n");$process.StandardInput.Flush()
+  $seen=[Collections.Generic.HashSet[int]]::new();$listenersApproved=$false
+  while(-not $process.HasExited){
+    if($clock.ElapsedMilliseconds -ge 225000){throw 'SUPERVISOR_TIMEOUT'}
+    if($stdout.Exceeded -or $stderr.Exceeded){throw 'OUTPUT_CAP'}
+    foreach($processId in $job.Pids()){
+      if($seen.Add($processId)){
+        $row=Get-CimInstance Win32_Process -Filter ('ProcessId='+$processId) -OperationTimeoutSec 2
+        if($null -ne $row){
+          if($row.ExecutablePath -ine $node -and $row.ExecutablePath -ine $plan.java.Replace('/','\')){throw 'UNEXPECTED_JOB_EXECUTABLE'}
+          [IO.File]::AppendAllText((Join-Path $root 'process-identities.jsonl'),(($row|Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine,CreationDate|ConvertTo-Json -Compress)+"`n"))
+        }
+      }
+    }
+    if(-not $listenersApproved -and (Test-Path -LiteralPath (Join-Path $root 'engines-ready.json'))){
+      $ownedIds=@($job.Pids());$listeners=@(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+      foreach($listener in $listeners){
+        if($listener.OwningProcess -in $ownedIds -and ($listener.LocalPort -notin @(8097,8098,9151,9201) -or $listener.LocalAddress -cne '127.0.0.1')){throw 'UNAPPROVED_LISTENER'}
+      }
+      foreach($port in @(8097,8098,9151,9201)){
+        $matching=@($listeners|Where-Object{$_.LocalPort -eq $port})
+        if($matching.Count -ne 1 -or $matching[0].LocalAddress -cne '127.0.0.1' -or $matching[0].OwningProcess -notin $ownedIds){throw 'LISTENER_OWNERSHIP'}
+        if($port -eq 9201 -and $matching[0].OwningProcess -ne $process.Id){throw 'STORAGE_LISTENER_OWNER'}
+      }
+      Write-NewText (Join-Path $root 'listener-ownership.json') (($listeners|Where-Object{$_.OwningProcess -in $ownedIds}|Select-Object LocalAddress,LocalPort,OwningProcess)|ConvertTo-Json)
+      $process.StandardInput.Write("READY $PlanSha256`n");$process.StandardInput.Flush();$listenersApproved=$true
+    }
+    Start-Sleep -Milliseconds 100
+  }
+  $stage='SHUTDOWN_PROOF'
+  if($job.Active() -ne 0){throw 'DESCENDANT_REMAINS'}
+  if(-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($outTask,$errTask),5000)){throw 'STREAM_DRAIN'}
+  if($stdout.Exceeded -or $stderr.Exceeded){throw 'OUTPUT_CAP'}
+  if($process.ExitCode -ne 0){throw 'HOST_FAILED'}
+  if(-not ([IO.File]::ReadAllText((Join-Path $root 'host.stdout')).Contains('P6_LOCAL_PAIRED_HOST_PASS|SYNTHETIC_ONLY|PERSISTENCE_RETAINED'))){throw 'MISSING_RESULT'}
+  $code=0
+}catch{
+  Write-Output ('P6_LOCAL_FAIL|'+$stage+'|'+$_.Exception.Message+'|EVIDENCE_RETAINED')
+}finally{
+  if($null -ne $job){
+    try{
+      if($job.Active() -ne 0){$job.Stop();$until=[DateTime]::UtcNow.AddSeconds(10);while($job.Active() -ne 0 -and [DateTime]::UtcNow -lt $until){Start-Sleep -Milliseconds 100}}
+      if($job.Active() -ne 0){throw 'JOB_REMAINS'}
+    }catch{$code=97;Write-Output 'P6_LOCAL_SHUTDOWN_UNCERTAIN|PRESERVE_EVERYTHING'}finally{$job.Dispose()}
+  }
+  if($workspaceOwned -and (Test-Path -LiteralPath (Join-Path $root 'RUN_STARTED'))){
+    try{Write-NewText (Join-Path $root 'supervisor-result.json') (@{exitCode=$code;elapsedMs=$clock.ElapsedMilliseconds;stage=$stage;cleanup='MATRIX_EXACT_SLOTS_ONLY_PERSISTENCE_RETAINED'}|ConvertTo-Json)}catch{$code=97}
+  }
+  if($null -ne $process){$process.Dispose()}
+}
+if($code -eq 0){Write-Output 'P6_LOCAL_SUPERVISOR_PASS|SYNTHETIC_ONLY|NO_DEPLOYMENT|EVIDENCE_RETAINED'}
+exit $code

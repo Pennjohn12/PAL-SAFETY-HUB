@@ -4,15 +4,16 @@ PAL Safety Hub is a Firebase-backed web application supporting safety reporting,
 
 ## Start here
 
+- [Current source and release alignment](RELEASE_ALIGNMENT.md): November 28 source import, verified live versions, and remaining release gates. **This review branch is not a deployment candidate.**
 - [Architecture overview](ARCHITECTURE.md): components and security boundaries.
 - [Security status](SECURITY_STATUS.md): what this snapshot does and does not demonstrate.
 - [IT review guide](SECURITY_REVIEW.md): scope, priorities, and reporting guidance.
 
 ## Source version and ongoing security work
 
-Prepared September 30, 2026 against public main commit [4b2e54e](https://github.com/Pennjohn12/PAL-SAFETY-HUB/commit/4b2e54e214eebe7615a36ddf6b2c7e7e394199be), dated August 28, 2026. These documentation changes do not deploy or modify the application.
+Updated November 28, 2026. This branch imports committed application, configuration, and test source from local checkpoint `dbf429a5e3a06330cc7abab8bc45172a6019ea11` (November 17) onto public main `ab30e77c6332cda808c5be2ce3f34f35b5a40224`. Private development history and execution evidence are excluded. Uncommitted edits and separate employee-certification work remain separately labelled in Dave's private review snapshot.
 
-Substantial security development after that baseline exists in separate development work and isolated Staging testing. It is not all represented by this snapshot. Some earlier changes were deployed separately, so describing every security change as prototype-only would also be inaccurate. A repository branch alone is not proof of what is running in Production.
+Production and Staging still serve their recorded August releases. Importing source into GitHub does not deploy it. Read the current alignment record before attempting any release.
 
 The security program is ongoing. Local tests, emulator tests, synthetic Staging tests, and Production release are separate milestones. This source is available for technical review, not as a claim that all planned hardening is complete or independently certified.
 
@@ -26,7 +27,7 @@ The security program is ongoing. Local tests, emulator tests, synthetic Staging 
 | `firestore.rules`, `storage.rules` | Database and object-access rules |
 | `firebase*.json`, `.firebaserc` | Hosting, service, and project configuration |
 | `tests/` | Automated checks included in this snapshot |
-| `tools/`, `outputs/` | Supporting tools and generated materials |
+| `tools/` | Supporting source tools; private run plans and evidence are excluded |
 | `jobsiteresources-site/` | Related jobsite-resource site materials |
 
 Orientation materials, proposals, and older implementation notes are supporting documents, not proof of current deployed controls. Verify the age and scope of role-assignment and deployment instructions before relying on them.

@@ -1,0 +1,18 @@
+{
+  "functions": [{
+    "source": "functions-employee-link",
+    "codebase": "employee-link-v1",
+    "runtime": "nodejs22",
+    "ignore": ["node_modules", ".git", "firebase-debug.log", "firebase-debug.*.log"]
+  }],
+  "firestore": { "rules": "firestore.rules" },
+  "storage": { "rules": "storage.rules" },
+  "emulators": {
+    "functions": { "host": "127.0.0.1", "port": 5008 },
+    "firestore": { "host": "127.0.0.1", "port": 8088 },
+    "storage": { "host": "127.0.0.1", "port": 9198 },
+    "hub": { "host": "127.0.0.1", "port": 4408 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  }
+}

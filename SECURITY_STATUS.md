@@ -1,14 +1,14 @@
 # Security status and evidence boundaries
 
-Prepared September 30, 2026. This is a review orientation document, not a certification or independent security attestation.
+Updated November 28, 2026. This is a review orientation document, not a certification or independent security attestation. [Current release alignment](RELEASE_ALIGNMENT.md) records the source import and fresh live observations.
 
 ## Which version is being reviewed?
 
-The baseline is public main commit [4b2e54e214eebe7615a36ddf6b2c7e7e394199be](https://github.com/Pennjohn12/PAL-SAFETY-HUB/commit/4b2e54e214eebe7615a36ddf6b2c7e7e394199be), dated August 28, 2026. This documentation update changes no application code or deployment.
+This branch contains a source-only import from local checkpoint `dbf429a5e3a06330cc7abab8bc45172a6019ea11`, plus release-documentation and Hosting exclusion fixes. It is based on public main `ab30e77c6332cda808c5be2ce3f34f35b5a40224`; the private development history has not been pushed. Application source has not been built, executed, or deployed by this import.
 
-Newer security work has been developed separately, with local, emulator, and synthetic Staging verification at different checkpoints. That work is not all included here. Some earlier security changes were deployed separately; consequently neither “everything is live” nor “everything is only a prototype” accurately describes the program.
+The retained November 17 Package 6 R09 record reports a local Firestore SDK/emulator pass: 13 journey stages, three denials, 35 synthetic writes and verified shutdown. Authentication, scanner and object behavior were simulated. The retained Package 8 R04 record reports six local Firestore cases with 14 synthetic records and 12 operations. Neither is a complete live-workflow qualification. These results were not rerun for this import.
 
-For a review of the newest implementation, agree on a separate exact source snapshot and supporting evidence. Do not infer Production status from this repository alone.
+Current full Storage execution, identity/MFA, private scanner invocation, browser integration, recovery, and release qualification remain incomplete. Package 6's original six outcomes remain open. Retention enforcement and inactive routes must stay disabled. Private records and exact execution plans are excluded from this public branch; tests that depend on them are not represented as runnable or passing here.
 
 ## What evidence means
 

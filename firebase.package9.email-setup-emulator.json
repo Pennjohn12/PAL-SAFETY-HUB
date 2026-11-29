@@ -1,0 +1,19 @@
+{
+  "firestore": {
+    "rules": "firestore.package9.factor-demo.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8098
+    },
+    "hub": {
+      "host": "127.0.0.1",
+      "port": 4418
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}
