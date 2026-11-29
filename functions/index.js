@@ -8,6 +8,7 @@ const twilio = require('twilio');
 const crypto = require('crypto');
 const {classifySmsSendFailure} = require('./sms-send-outcome-policy');
 const QRCode = require('qrcode');
+const { selectCurrentCertifications, accepted: acceptedCertification, dateOnly: certificationDateOnly } = require('./employee-certification-renewal');
 const {
   evaluateDailyAccessTransaction,
   normalizeDailyAccessSubmission,
@@ -349,9 +350,9 @@ function buildScheduledCertWatch(employees, reportDate) {
   const warnings = [];
   employees.filter(employee => !isArchivedRecord(employee)).forEach(employee => {
     const certifications = Array.isArray(employee.certifications) ? employee.certifications : [];
-    certifications.filter(cert => !isArchivedRecord(cert)).forEach(cert => {
+    selectCurrentCertifications(certifications, reportDate).forEach(cert => {
       const expirationDate = cleanText(cert.expirationDate, 20);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(expirationDate)) return;
+      if (!certificationDateOnly(expirationDate)) return;
       const days = Math.round((Date.parse(`${expirationDate}T00:00:00Z`) - reportTime) / 86400000);
       if (days > 30) return;
       warnings.push({
@@ -729,7 +730,11 @@ exports.getMyEmployeeCenter = onCall({
       };
     }
   }
-  const certifications = Array.isArray(employee?.certifications) ? employee.certifications : [];
+  // This legacy read route uses email matching, not strict linked-owner proof.
+  // Keep all new renewal metadata out until the owner-bound read adapter exists.
+  const certifications = (Array.isArray(employee?.certifications) ? employee.certifications : [])
+    .filter(cert => cert && cert.renewalVersion === undefined && cert.submissionId === undefined);
+  const currentCertifications = new Set(selectCurrentCertifications(certifications, localDateInTimeZone()));
   return {
     ok: true,
     profile: {
@@ -739,10 +744,16 @@ exports.getMyEmployeeCenter = onCall({
       unionLocal: cleanText(employee?.unionLocal || employee?.local || profile.unionLocal, 80),
       sinceYear: cleanText(employee?.sinceYear || profile.sinceYear, 12), employeeId: employee?.id || ''
     },
-    certifications: certifications.slice(0, 50).map(cert => ({
+    // No employee renewal transport is advertised until its protected grant,
+    // scanner and transactional review integration is qualified.
+    certificationUpload: { available: false, reason: 'Secure employee certificate uploads are not available yet. Contact PAL Office.' },
+    certificationHistoryTruncated: certifications.length > 50,
+    certifications: [...currentCertifications, ...certifications.filter(cert => !currentCertifications.has(cert))].slice(0, 50).map(cert => ({
+      current: currentCertifications.has(cert),
+      reviewStatus: cert.reviewStatus || (acceptedCertification(cert) ? 'approved' : 'unavailable'),
       title: cleanText(cert.title || cert.type || cert.name || 'Certification', 120),
       expirationDate: cleanText(cert.expirationDate || cert.expires || '', 40),
-      fileName: cleanText(cert.fileName || cert.name || '', 160), url: cleanText(cert.url || '', 700)
+      fileName: cleanText(cert.fileName || cert.name || '', 160), url: acceptedCertification(cert) ? cleanText(cert.url || '', 700) : ''
     })),
     projects: projects.map(project => ({ id: project.id, name: cleanText(project.name, 120), jobNumber: cleanText(project.jobNumber, 50), location: cleanText(project.location, 160) })),
     history: history.slice(0, 30),

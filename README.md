@@ -11,7 +11,7 @@ PAL Safety Hub is a Firebase-backed web application supporting safety reporting,
 
 ## Source version and ongoing security work
 
-Updated November 28, 2026. This branch imports committed application, configuration, and test source from local checkpoint `dbf429a5e3a06330cc7abab8bc45172a6019ea11` (November 17) onto public main `ab30e77c6332cda808c5be2ce3f34f35b5a40224`. Private development history and execution evidence are excluded. Uncommitted edits and separate employee-certification work remain separately labelled in Dave's private review snapshot.
+Updated November 28, 2026. This branch imports committed application, configuration, and test source from local checkpoint `dbf429a5e3a06330cc7abab8bc45172a6019ea11` (November 17) onto public main `ab30e77c6332cda808c5be2ce3f34f35b5a40224`. It also includes the later isolated employee-certification source, the existing mobile ticket controls, and an inactive daily-safety candidate, as itemized in the alignment record. Private development history and execution evidence are excluded. Employee uploads remain disabled; original local copies and Dave's private snapshot are preserved.
 
 Production and Staging still serve their recorded August releases. Importing source into GitHub does not deploy it. Read the current alignment record before attempting any release.
 

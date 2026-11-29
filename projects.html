@@ -755,6 +755,32 @@
     }
     .modal h3 { font-size: 20px; color: var(--navy); margin-bottom: 20px; }
     .modal-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+    .ticket-mobile-actions { display: none; }
+    @media (max-width: 700px) {
+      #modal-ticket-detail .modal { padding: 16px; }
+      #modal-ticket-detail .ticket-mobile-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        position: sticky;
+        top: -16px;
+        z-index: 3;
+        background: #fff;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      #modal-ticket-detail .ticket-mobile-actions button,
+      #modal-ticket-detail .modal-actions button {
+        width: 100%;
+        min-height: 44px;
+      }
+      #modal-ticket-detail .modal-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+    }
     .modal-titlebar { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
     .modal-titlebar h3 { margin:0; }
     .ticket-modal-close-top { float:right; margin:0 0 12px 12px; }
@@ -2036,7 +2062,20 @@
       <div class="page-header"><div><h2>PAL Safety Orientation</h2><p class="helper-text">Open an assigned orientation or review your completed record.</p></div><button class="btn-add" onclick="openEmployeeOrientation()">Open Orientation</button></div>
       <div class="detail-card"><h3>Orientation access</h3><p class="helper-text">Private new-hire links still open orientation immediately. Account creation is offered after completion so registration never delays safety training.</p><div id="employee-center-orientation-status" class="loaded-stamp">Checking your orientation record...</div></div>
     </section>
-    <section class="tab-pane" id="employee-center-certs"><div class="page-header"><h2>My Certifications</h2></div><div id="employee-center-cert-list" class="employee-center-list"><p class="helper-text">Loading certifications...</p></div></section>
+    <section class="tab-pane" id="employee-center-certs">
+      <div class="page-header"><h2>My Certifications</h2><button type="button" class="btn-add" id="my-cert-upload-entry" disabled>Upload a certificate</button></div>
+      <p id="my-cert-upload-status" class="helper-text" role="status">Certificate uploads are not available here yet. Contact PAL Office to submit a certificate.</p>
+      <form id="my-cert-upload-form" hidden>
+        <p>Upload a renewal or an additional certificate. No new orientation is required.</p>
+        <label>Certificate type <input name="certType" maxlength="120" required></label>
+        <label>Certificate title <input name="certTitle" maxlength="160" required></label>
+        <label>Issue date <input name="issueDate" type="date" required></label>
+        <label>Expiration date <input name="expirationDate" type="date" required></label>
+        <label>Certificate file <input name="certificate" type="file" accept=".pdf,.jpg,.jpeg,.png" required></label>
+        <div><button type="submit" class="btn-add" disabled>Submit for review</button> <button type="button" class="btn-outline" data-cancel>Cancel</button></div>
+      </form>
+      <div id="employee-center-cert-list" class="employee-center-list"><p class="helper-text">Loading certifications...</p></div>
+    </section>
     <section class="tab-pane" id="employee-center-history"><div class="page-header"><h2>My Submitted Forms</h2></div><div class="helper-text" style="margin-bottom:12px;">Ordinary form history only. Incident reports and protected records require the separate authorized workflow and are unavailable here. This is not a complete incident history.</div><div id="employee-center-history-list" class="employee-center-list"><p class="helper-text">Loading submissions...</p></div></section>
     <section class="tab-pane" id="employee-center-forms">
       <div class="page-header"><div><h2>PAL Safety Forms</h2><p class="helper-text">Choose the form you need. Enter the project or PAL job number inside the form before submitting.</p></div></div>
@@ -3741,7 +3780,7 @@
 
 <!-- EXTRA WORK TICKET MODAL -->
 <div class="modal-overlay" id="modal-extra-ticket"><div class="modal" style="max-width:980px;"><h3>PAL Daily Extra Work Order</h3><div class="ticket-paper"><div class="ticket-top"><div class="ticket-logo-box">PAL<small>ENVIRONMENTAL SERVICES</small></div><div class="ticket-title">Daily Extra Work Order</div><div class="ticket-no-box"><label>Ticket No.</label><input id="ticket-number" placeholder="Ticket #" /></div></div><div class="ticket-line-grid"><div class="cell wide"><label>Link to Project / Jobsite</label><select id="ticket-project-select"></select></div><div class="cell"><label>Date</label><input type="date" id="ticket-date" /></div><div class="cell"><label>Status</label><select id="ticket-status"><option value="Submitted">Submitted</option><option value="Office Review">Office Review</option><option value="Priced">Priced</option><option value="GC Signed">GC Signed</option><option value="Approved">Approved</option></select></div><div class="cell"><label>PAL Job No.</label><input type="text" id="ticket-job-number" placeholder="Auto from project" /></div><div class="cell wide"><label>Contractor / Authorized By</label><input type="text" id="ticket-authorized-by" placeholder="GC / contractor name" /></div><div class="cell"><label>Location / Floor</label><input type="text" id="ticket-location" placeholder="Floor / area" /></div><div class="cell"><label>Work Type</label><input type="text" id="ticket-work-type" placeholder="Fireproofing / Demo / Asbestos" /></div></div><div id="ticket-pricing-lock-note" class="pricing-lock-note">Field users fill the work details. Final pricing is completed by the office.</div><label>Authorization to proceed / Description of extra work</label><textarea id="ticket-description" rows="4" placeholder="Describe the extra work, location, reason, direction received, and scope performed..."></textarea><div class="ticket-section-head">Labor / Time</div><div class="ticket-table-wrap"><table class="ticket-table"><thead><tr><th>Employee / Classification</th><th>Trade</th><th>ST Hrs</th><th>OT Hrs</th><th>DT Hrs</th><th>Rate <span class="pricing-locked-label">Office</span></th><th>Total</th><th></th></tr></thead><tbody id="ticket-labor-rows"></tbody></table></div><div class="ticket-actions-inline"><button type="button" class="btn-secondary" onclick="addTicketLaborRow()">+ Add Labor Row</button></div><div class="ticket-section-head">Material</div><div class="ticket-table-wrap"><table class="ticket-table"><thead><tr><th>Qty</th><th>Unit</th><th>Description</th><th>Unit Cost <span class="pricing-locked-label">Office</span></th><th>Total</th><th></th></tr></thead><tbody id="ticket-material-rows"></tbody></table></div><div class="ticket-actions-inline"><button type="button" class="btn-secondary" onclick="addTicketMaterialRow()">+ Add Material Row</button></div><div class="ticket-section-head">Equipment Rental / Trucking</div><div class="ticket-table-wrap"><table class="ticket-table"><thead><tr><th>Qty / Days</th><th>Description</th><th>Rate <span class="pricing-locked-label">Office</span></th><th>Total</th><th></th></tr></thead><tbody id="ticket-equipment-rows"></tbody></table></div><div class="ticket-actions-inline"><button type="button" class="btn-secondary" onclick="addTicketEquipmentRow()">+ Add Equipment Row</button></div><div class="ticket-summary"><div><label>Notes</label><textarea id="ticket-notes" rows="5" placeholder="Optional notes..."></textarea><div class="ticket-sign-grid"><div class="ticket-sign-box"><label>Contractor Signature</label><canvas id="ticket-contractor-signature"></canvas><button type="button" class="btn-sm" onclick="clearTicketSignature('ticket-contractor-signature')">Clear</button></div><div class="ticket-sign-box"><label>PAL Accepted By</label><canvas id="ticket-pal-signature"></canvas><button type="button" class="btn-sm" onclick="clearTicketSignature('ticket-pal-signature')">Clear</button></div></div></div><div class="ticket-total-box"><div class="ticket-total-row"><span>Labor Total</span><input id="ticket-labor-total" readonly value="$0.00" /></div><div class="ticket-total-row"><span>Material Total</span><input id="ticket-material-total" readonly value="$0.00" /></div><div class="ticket-total-row"><span>Equipment / Rental</span><input id="ticket-equipment-total" readonly value="$0.00" /></div><div class="ticket-total-row"><span>Bond / Insurance</span><input type="number" step="0.01" id="ticket-bond-total" oninput="updateTicketGrandTotal()" placeholder="0.00" /></div><div class="ticket-total-row"><span>Tax</span><input type="number" step="0.01" id="ticket-tax-total" oninput="updateTicketGrandTotal()" placeholder="0.00" /></div><div class="ticket-total-row"><span>Other / Markup</span><input type="number" step="0.01" id="ticket-other-total" oninput="updateTicketGrandTotal()" placeholder="0.00" /></div><div class="ticket-total-row ticket-grand-row"><span>Grand Total</span><input id="ticket-grand-total" readonly value="$0.00" /></div></div></div></div><div class="modal-actions"><button class="btn-secondary" onclick="closeModal('modal-extra-ticket')">Cancel</button><button class="btn-outline" type="button" onclick="downloadCurrentTicketDraft()">Save to Files</button><button class="btn-outline" type="button" onclick="printCurrentTicketDraft()">Print</button><button class="btn-save" id="save-ticket-btn" onclick="saveExtraWorkTicket()">Save Ticket</button></div></div></div>
-<div class="modal-overlay" id="modal-ticket-detail"><div class="modal" style="max-width:980px;"><h3>Extra Work Ticket Details</h3><div id="ticket-detail-grid"></div><div class="modal-actions"><button class="btn-secondary" onclick="closeModal('modal-ticket-detail')">Close</button><button class="btn-secondary" onclick="editSelectedTicket()">Edit Ticket</button><button class="btn-outline" onclick="copyGcSignatureLink()">Copy GC Signature Link</button><button class="btn-outline" onclick="openGcSignatureLinkModal()">GC Signature Options</button><button class="btn-outline" onclick="downloadTicketDetail()">Save to Files</button><button class="btn-save" onclick="printTicketDetail()">Print / PDF</button></div></div></div>
+<div class="modal-overlay" id="modal-ticket-detail"><div class="modal" style="max-width:980px;"><h3>Extra Work Ticket Details</h3><div class="ticket-mobile-actions" aria-label="Ticket actions"><button class="btn-secondary" type="button" onclick="closeModal('modal-ticket-detail')">Close</button><button class="btn-secondary" type="button" onclick="editSelectedTicket()">Edit Ticket</button></div><div id="ticket-detail-grid"></div><div class="modal-actions"><button class="btn-secondary" onclick="closeModal('modal-ticket-detail')">Close</button><button class="btn-secondary" onclick="editSelectedTicket()">Edit Ticket</button><button class="btn-outline" onclick="copyGcSignatureLink()">Copy GC Signature Link</button><button class="btn-outline" onclick="openGcSignatureLinkModal()">GC Signature Options</button><button class="btn-outline" onclick="downloadTicketDetail()">Save to Files</button><button class="btn-save" onclick="printTicketDetail()">Print / PDF</button></div></div></div>
 <div class="modal-overlay" id="modal-gc-signature-link"><div class="modal" style="max-width:720px;"><h3>Send GC Signature Link</h3><p class="helper-text">This is a signature-only link. The GC can review this ticket and sign it, but they cannot access the project dashboard or edit PAL records.</p><div class="field"><label>Clickable Signature Link</label><a id="gc-signature-link-anchor" href="#" target="_blank" rel="noopener" style="display:block;word-break:break-all;color:var(--navy);font-weight:800;margin:6px 0 10px;">Signature link will appear here.</a><textarea id="gc-signature-link-text" readonly rows="4" style="width:100%;font-size:13px;"></textarea></div><div class="modal-actions"><button class="btn-secondary" onclick="closeModal('modal-gc-signature-link')">Close</button><button class="btn-outline" onclick="openGcSignatureLink()">Open Link</button><button class="btn-outline" onclick="copyGcSignatureLinkFromModal()">Copy Link</button><button class="btn-outline" onclick="textGcSignatureLink()">Text Link</button><button class="btn-save" onclick="emailGcSignatureLink()">Email Link</button></div></div></div>
 
 
@@ -4204,6 +4243,8 @@
      FIREBASE + APP LOGIC
  -->
 <script type="module">
+import { bindEmployeeCertificationUpload } from './assets/js/employee-certification-upload.mjs';
+import { certificationCivilDay, certificationDaysUntil, selectCurrentCertifications } from './assets/js/employee-certification-current.mjs';
   import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, onIdTokenChanged, updateProfile, sendEmailVerification, reload, getIdToken, multiFactor, getMultiFactorResolver, PhoneAuthProvider, PhoneMultiFactorGenerator, RecaptchaVerifier } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
   import { collection, collectionGroup, addDoc, getDocs, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, serverTimestamp, Timestamp, query, orderBy, onSnapshot, where, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
@@ -5326,7 +5367,23 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     }
   }
 
+  let employeeCertUploadController;
+  function setupEmployeeCertUpload() {
+    return employeeCertUploadController ||= bindEmployeeCertificationUpload({
+      form: document.getElementById('my-cert-upload-form'),
+      entry: document.getElementById('my-cert-upload-entry'),
+      status: document.getElementById('my-cert-upload-status'),
+      getSession: () => ({
+        uid: currentUser?.uid === auth.currentUser?.uid ? currentUser?.uid : null,
+        generation: employeeCenterAuthGeneration,
+        available: false // No verified employee upload transport has been connected.
+      })
+    });
+  }
+
+
   function clearMyEmployeeCenterPrivateState() {
+    if (typeof employeeCertUploadController !== "undefined") employeeCertUploadController.reset();
     ++employeeCenterRequestGeneration;
     myEmployeeCenterData = null;
     myEmployeeCenterDataUid = null;
@@ -5359,6 +5416,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
   ];
 
   window.switchEmployeeCenterTab = function(tabId, button) {
+    if (tabId !== 'employee-center-certs' && typeof employeeCertUploadController !== 'undefined') employeeCertUploadController.reset();
     document.querySelectorAll('#view-employee-center .tab-pane').forEach(el => el.classList.toggle('active', el.id === tabId));
     document.querySelectorAll('#employee-center-tabs .tab').forEach(el => el.classList.toggle('active', el === button || el.getAttribute('onclick')?.includes("'" + tabId + "'")));
     history.replaceState(null, '', 'projects.html?employeeCenter=1&tab=' + encodeURIComponent(tabId.replace('employee-center-', '')));
@@ -5397,6 +5455,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
   }
 
   function renderMyEmployeeCenter(data) {
+    setupEmployeeCertUpload();
     const profile = data.profile || {};
     const fullName = profile.name || currentUser?.displayName || 'PAL employee';
     document.getElementById('employee-center-greeting').textContent = 'Welcome, ' + fullName.split(' ')[0];
@@ -5406,7 +5465,26 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     const orientationText = orientation ? (orientation.completed ? 'Orientation complete' : 'Orientation assigned — continue when ready') : 'No orientation is currently assigned to this email.';
     document.getElementById('employee-center-orientation-status').textContent = orientationText;
     const certs = data.certifications || [];
-    document.getElementById('employee-center-cert-list').innerHTML = certs.length ? certs.map(cert => '<div class="employee-center-list-row"><div><strong>' + escapeHtml(cert.title) + '</strong><div class="helper-text">' + escapeHtml(cert.expirationDate ? 'Expires ' + cert.expirationDate : 'No expiration date listed') + '</div></div>' + (cert.url ? '<a class="btn-outline" target="_blank" rel="noopener" href="' + escapeHtml(cert.url) + '">View</a>' : '') + '</div>').join('') : '<p class="helper-text">No certifications are on file yet.</p>';
+    const certList = document.getElementById('employee-center-cert-list');
+    const groups = [
+      ['Certifications on file', certs.filter(cert => cert.current !== false && (!cert.reviewStatus || cert.reviewStatus === 'approved'))],
+      ['Pending review', certs.filter(cert => cert.reviewStatus === 'pending')],
+      ['Certification history', certs.filter(cert => cert.current === false && cert.reviewStatus === 'approved')]
+    ];
+    certList.innerHTML = groups.filter(([, rows]) => rows.length).map(([heading, rows]) =>
+      '<h3>' + heading + '</h3>' + rows.map(cert =>
+        '<div class="employee-center-list-row"><div><strong>' + escapeHtml(cert.title) + '</strong><div class="helper-text">' +
+        escapeHtml(cert.expirationDate ? 'Expires ' + cert.expirationDate : 'No expiration date listed') +
+        '</div></div>' + (cert.url && (!cert.reviewStatus || cert.reviewStatus === 'approved') ?
+          '<a class="btn-outline" target="_blank" rel="noopener" href="' + escapeHtml(cert.url) + '">View</a>' : '') +
+        '</div>').join('')).join('') || '<p class="helper-text">No certifications are on file yet.</p>';
+    if (data.certificationHistoryTruncated === true) {
+      const notice = document.createElement('p');
+      notice.className = 'helper-text';
+      notice.textContent = 'Only part of your certification history is shown. Contact PAL Office for older records.';
+      certList.append(notice);
+    }
+
     const projects = data.projects || [];
     renderEmployeeCenterFormButtons();
     const rows = (data.history || []).filter(canUseLegacyFieldForm);
@@ -11211,6 +11289,10 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     return (rows || []).filter(intake => !isArchivedRecord(intake));
   }
 
+  function currentOfficeCertifications(certs) {
+    return selectCurrentCertifications(certs, certificationCivilDay());
+  }
+
   function activeCertifications(certs = []) {
     return (Array.isArray(certs) ? certs : []).filter(cert => !isArchivedRecord(cert));
   }
@@ -11294,7 +11376,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     const el = document.getElementById('workforce-overview-summary');
     if (!el) return;
     const certData = getCertAlertData();
-    const noCerts = (allEmployees || []).filter(emp => !activeCertifications(emp.certifications).length).length;
+    const noCerts = (allEmployees || []).filter(emp => !currentOfficeCertifications(emp.certifications).length).length;
     const intakeCounts = { pending: 0, review: 0, good: 0, missing: 0 };
     (allNewHireIntakes || []).forEach(x => {
       const s = String(x.status || 'Pending');
@@ -11388,18 +11470,13 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
 
 
   function getCertDaysUntil(expirationDate) {
-    if (!expirationDate) return null;
-    const today = new Date();
-    today.setHours(0,0,0,0);
-    const exp = new Date(expirationDate + 'T00:00:00');
-    if (Number.isNaN(exp.getTime())) return null;
-    return Math.ceil((exp - today) / 86400000);
+    return certificationDaysUntil(expirationDate);
   }
 
   function getCertAlertData() {
     const allCerts = [];
     allEmployees.forEach(emp => {
-      const certs = activeCertifications(emp.certifications);
+      const certs = currentOfficeCertifications(emp.certifications);
       certs.forEach(cert => {
         const days = getCertDaysUntil(cert.expirationDate);
         const status = getCertStatusKey(cert.expirationDate);
@@ -11429,7 +11506,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
 
   function renderCertAlerts() {
     const data = getCertAlertData();
-    const noCerts = (allEmployees || []).filter(emp => !activeCertifications(emp.certifications).length).length;
+    const noCerts = (allEmployees || []).filter(emp => !currentOfficeCertifications(emp.certifications).length).length;
     const card = (filter, className, count, label) => `
       <button class="cert-alert-box filter-card ${className} ${activeEmployeeCertFilter === filter ? 'active' : ''}" type="button" onclick="setEmployeeCertFilter('${filter}')">
         <strong>${count}</strong>
@@ -11632,7 +11709,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     const q = String(filterText || document.getElementById('employee-search')?.value || '').trim().toLowerCase();
     const certFilter = activeEmployeeCertFilter || 'all';
     const employees = allEmployees.filter(emp => {
-      const certs = activeCertifications(emp.certifications);
+      const certs = currentOfficeCertifications(emp.certifications);
       const haystack = [
         emp.name, emp.trade, emp.email, emp.phone, emp.notes,
         ...certs.flatMap(c => [c.title, c.type, c.fileName, c.expirationDate])
@@ -11660,7 +11737,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     list.innerHTML = '';
     employees.forEach(emp => {
       const assigned = Array.isArray(emp.assignedProjectIds) && currentProject ? emp.assignedProjectIds.includes(currentProject.id) : false;
-      const certs = activeCertifications(emp.certifications);
+      const certs = currentOfficeCertifications(emp.certifications);
       const expanded = expandedEmployeeCardId === emp.id;
       const card = document.createElement('div');
       card.className = `employee-card employee-row ${expanded ? 'expanded' : ''}`;
@@ -11716,11 +11793,8 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
   }
 
   function getCertStatusKey(expirationDate) {
-    if (!expirationDate) return 'neutral';
-    const today = new Date();
-    today.setHours(0,0,0,0);
-    const exp = new Date(expirationDate + 'T00:00:00');
-    const diffDays = Math.ceil((exp - today) / 86400000);
+    const diffDays = getCertDaysUntil(expirationDate);
+    if (diffDays === null) return 'neutral';
     if (diffDays < 0) return 'expired';
     if (diffDays <= 30) return 'warn';
     return 'active';
@@ -11731,6 +11805,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     const status = getCertStatusKey(expirationDate);
     if (status === 'expired') return 'Expired';
     if (status === 'warn') return 'Expiring soon';
+    if (status === 'neutral') return 'Invalid expiration date';
     return 'Valid';
   }
 
@@ -13601,6 +13676,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
 
   //  UI HELPERS 
   function showView(id) {
+    if (id !== 'view-employee-center' && typeof employeeCertUploadController !== 'undefined') employeeCertUploadController.reset();
     if (id !== 'view-login') retireDocumentMfaChallenge();
     closeProtectedPayrollReview();
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -16957,7 +17033,7 @@ ${data.notes || 'Please make sure all cards/photos are clear and readable.'}`;
   }
 
   function getEmployeeCertProblem(emp) {
-    const certs = activeCertifications(emp.certifications);
+    const certs = currentOfficeCertifications(emp.certifications);
     const expired = certs.filter(c => getCertStatusKey(c.expirationDate) === 'expired');
     const soon = certs.filter(c => getCertStatusKey(c.expirationDate) === 'warn');
     return { expired, soon, total: certs.length };

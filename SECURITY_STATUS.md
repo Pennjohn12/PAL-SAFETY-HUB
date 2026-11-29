@@ -4,11 +4,15 @@ Updated November 28, 2026. This is a review orientation document, not a certific
 
 ## Which version is being reviewed?
 
-This branch contains a source-only import from local checkpoint `dbf429a5e3a06330cc7abab8bc45172a6019ea11`, plus release-documentation and Hosting exclusion fixes. It is based on public main `ab30e77c6332cda808c5be2ce3f34f35b5a40224`; the private development history has not been pushed. Application source has not been built, executed, or deployed by this import.
+This branch contains a source-only import from local checkpoint `dbf429a5e3a06330cc7abab8bc45172a6019ea11`, the later employee-certification source from `16db0c13d4e6ec80387702f51abbaa7bc8a6b2f0`, the existing mobile ticket patch, an inactive daily-safety candidate, and release-documentation/Hosting exclusion fixes. It is based on public main `ab30e77c6332cda808c5be2ce3f34f35b5a40224`; the private development history has not been pushed. No application runtime, SDK, container build or deployment was executed for this source import. Source identity and syntax checks do not establish runtime acceptance.
 
 The retained November 17 Package 6 R09 record reports a local Firestore SDK/emulator pass: 13 journey stages, three denials, 35 synthetic writes and verified shutdown. Authentication, scanner and object behavior were simulated. The retained Package 8 R04 record reports six local Firestore cases with 14 synthetic records and 12 operations. Neither is a complete live-workflow qualification. These results were not rerun for this import.
 
 Current full Storage execution, identity/MFA, private scanner invocation, browser integration, recovery, and release qualification remain incomplete. Package 6's original six outcomes remain open. Retention enforcement and inactive routes must stay disabled. Private records and exact execution plans are excluded from this public branch; tests that depend on them are not represented as runnable or passing here.
+
+The employee-certification upload UI remains unavailable and its new host/worker adapters are unregistered. The imported implementation preserves history and contains owner-bound contracts, but its actual private services, native provider behavior, scanner signature layer and isolated synthetic journey remain unqualified. No new employee upload authority is enabled by publishing this branch.
+
+The November 28 read-only comparison also found different active Firestore/Storage rule sources in Staging and Production, plus a cross-service permission warning in both. The named Firebase Storage service agents were checked in IAM; the documented Firestore lookup role was absent from their displayed grants. No rules, IAM roles or live data were changed. The proposed permission remedy and its limits are recorded in the alignment document.
 
 ## What evidence means
 

@@ -1,6 +1,6 @@
 # PAL source and release alignment
 
-Observed November 28, 2026, approximately 7:27 p.m. New York (November 29 UTC).
+Observed November 28, 2026, New York. Hosting/function metadata was captured around 7:27 p.m.; the signed-in app, deployed rules and Storage service-account roles were checked later in the same session.
 
 ## Current status
 
@@ -23,15 +23,47 @@ The page differences include account-registration verification and server-contro
 
 The shared public environment selector has the same 2,236 bytes and SHA-256 `f89cd64d80928a58613f0953f586b7fa069dd9ede7e8960bd1f0b7856c0bcdb9` in both. Test and production project selection must remain separate even when app source matches.
 
+### Deployed rules and required service permission
+
+The complete active rules text displayed by Firebase Console was copied without editing, normalized from CRLF to LF, hashed, and matched to retained Git objects. This verifies displayed source, not rule behavior against live records.
+
+| Rules | Staging Git blob | Production Git blob |
+| --- | --- | --- |
+| Firestore | `89f676e76a4f888f31b87c1085e54ef605ee9190` | `d727e67b7063b9bc385632bbaa99857597218f45` |
+| Storage | `af6143bdd1a6f19b7eada378bd78eb4d9a17e29d` | `b6d55a48f07893c36cd9917eec3ee78050b8ac18` |
+
+These are different between environments and from the newer rules in this review branch. They must be included in release compatibility review, not silently replaced.
+
+Both Storage Rules pages display a warning that cross-service database calls are not configured. In each project's IAM view, with Google-provided grants included, the matching Google-managed Firebase Storage service agent has the Cloud Storage for Firebase Service Agent role but no Firebase Rules Firestore Service Agent role. This is configuration evidence; no real upload/download was attempted to demonstrate a failure.
+
+[Firebase documents](https://firebase.google.com/docs/rules/manage-deploy#manage_permissions_for_cross-service_cloud_storage_security_rules) that Storage rules using Firestore require this connection permission. The [Firebase Rules Firestore Service Agent role](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaserules) is `roles/firebaserules.firestoreServiceAgent`, containing `datastore.entities.get`. The specific proposed change is to add only that role to each project's own Firebase Storage service agent, preserving its existing roles. It is a separate permission change, not a rules or application deployment. No permission was changed and the Console's Fix issue button was not clicked.
+
 ## What this branch includes
 
-- 2,197 committed application/configuration/test source files captured from the November 17 checkpoint. The two locally modified app files are taken from that commit, not from uncommitted working copies.
+- Initial import: 2,197 committed application/configuration/test source files captured from the November 17 checkpoint.
+- Follow-up: the existing local mobile ticket controls (27 insertions/one deletion) are preserved in `projects.html`, adding mobile Close/Edit buttons that call the existing handlers. No live browser acceptance is claimed.
+- Employee-certification work: 27 source/test/tool paths from isolated checkpoint `16db0c13d4e6ec80387702f51abbaa7bc8a6b2f0`. Twenty-six match that checkpoint's Git objects exactly; `projects.html` additionally preserves the mobile ticket patch. Two private working/acceptance notes are excluded. Employee uploads remain disabled and unregistered.
+- The uncommitted, unregistered `functions/daily-safety-revision-settlement-candidate.js` is included as source for review, matching original working blob `569b74d09943e1f08730bcfffd356f8439ee66b9`. No test or deployment acceptance is inferred for it.
 - Existing public review documentation, updated to distinguish source from released functionality.
 - Hosting exclusions for internal tools, tests, evidence, temporary files and source rules. These are packaging changes only; nothing was deployed.
 
-Private run receipts, machine-specific execution plans, credentials, caches, generated outputs, media binaries, uncommitted work and separate employee-certification work are not imported. Dave's private snapshot contains the separately labelled uncommitted/supplemental source. Historical local passes are not credited to the whole imported branch. Excluded private fixtures/plans mean this public source copy is not a self-contained execution bundle.
+Private run receipts, machine-specific execution plans, credentials, caches, generated outputs and media binaries are not imported. Only the specifically identified uncommitted changes above are included. Dave's private snapshot preserves the earlier working/supplemental copies and notes. Historical local passes are not credited to the whole imported branch. Excluded private fixtures/plans mean this public source copy is not a self-contained execution bundle.
 
-Existing orientation slides/images already present on public main are preserved unchanged. No new files under `PAL_CONTROL`, `output`, `outputs`, or `tmp` are published. Import verification matched 2,193 source Git objects exactly; the four intentional differences are `.gitignore` and the three root-folder Hosting configurations. Existing whitespace in imported source is preserved to avoid invalidating its recorded byte identities.
+Existing orientation slides/images already present on public main are preserved unchanged. No new files under `PAL_CONTROL`, `output`, `outputs`, or `tmp` are published. The initial import matched 2,193 source Git objects exactly, with four intentional packaging differences (`.gitignore` and the three root-folder Hosting configurations). The follow-up exceptions and added sources are listed above. Existing source whitespace is preserved.
+
+### Files still shown in GitHub Desktop
+
+| Local work | Treatment and release status |
+| --- | --- |
+| Existing mobile `projects.html` patch | Included here without changing the original dirty checkout; needs visual acceptance before release. |
+| Partial employee changes in `functions/index.js`, three untracked employee modules and their test | The complete later isolated employee version is included here. The owner module matches the original working copy; the renewal/repository/test versions are later versions from the isolated checkpoint. Original copies remain preserved, not overwritten. Do not deploy the partial original server edit alone. |
+| Isolated employee UI, server, transport, runtime and tests | Included for review with upload capability off. A qualified build environment, immutable scanner signature layer, isolated Staging deployment and accepted synthetic journey are still required. Source availability is not feature activation. |
+| Daily-safety settlement candidate | Included as inactive source, without adding an endpoint. It still needs connected integration and acceptance. |
+| Private control notes, receipts, test roots, archives, caches, output/tmp and machine-specific plans | Preserved locally; excluded from public source and Hosting. They are not app files waiting to be deployed. |
+| Older JR payroll worktree | Preserved as an older separate snapshot; not copied over the newer integrated source. |
+| Large orientation media | Not committed by this source import. A future release must deliberately preserve/version the required media; absence from GitHub is not permission to drop it from Hosting. |
+
+The original checkouts have not been cleaned or reset. GitHub Desktop can therefore continue showing their changes even after the selected source has been copied into this separate review branch.
 
 ## Required release path
 
@@ -44,7 +76,8 @@ Existing orientation slides/images already present on public main are preserved 
 
 ## Still needed before a deployment can be prepared
 
-- A complete version comparison for backend artifacts, deployed rules, scanner service and their environment bindings. The fresh function-name inventory alone is insufficient.
+- A complete version comparison for backend artifacts, scanner service and their environment bindings. Deployed rule source is now identified above, but same-version behavior is not yet qualified. The function-name inventory alone is insufficient.
+- The narrowly scoped Storage-to-Firestore service permission, followed by configuration verification; this alone does not prove private-upload compatibility or complete Package 6.
 - The missing implementation and qualification above. This is not solved by another generic approval.
 - One exact deployment manifest, required dependencies, synthetic acceptance cases and rollback targets. Do not run a broad `firebase deploy` from this review branch or activate incomplete features merely to make versions equal.
 
