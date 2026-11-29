@@ -17,10 +17,15 @@ assert.match(sourceCommit, /^[a-f0-9]{40}$/);
 const inventoryBytes = readFileSync(inventoryFile);
 const inventory = JSON.parse(inventoryBytes);
 assert.equal(inventory.executionReady, false);
-assert.equal(inventory.entryCount, 110);
-assert.equal(inventory.entries.length, 110);
+assert.equal(inventory.entryCount, 116);
+assert.equal(inventory.entries.length, 116);
 const rootFiles = new Set(['index.html','projects.html','privacy.html','terms.html','manifest.json','sw.js',
-  'icon-192.png','icon-512.png','pal-carousel-1.jpg','pal-carousel-2.jpg','pal-carousel-3.jpg','pal-carousel-4.jpg','pal-fireproofing-worker.png']);
+  'icon-192.png','icon-512.png','pal-carousel-1.jpg','pal-carousel-2.jpg','pal-carousel-3.jpg','pal-carousel-4.jpg','pal-fireproofing-worker.png',
+  'PAL_Orientation_Canva_Narration.txt']);
+// Preserve these already-published static URLs. Their presence does not enable
+// maintenance mode or change the separate Jobsite Resources deployment target.
+const preservedPages = new Set(['maintenance/index.html','jobsiteresources-site/index.html',
+  'jobsiteresources-site/privacy.html','jobsiteresources-site/sms-opt-in.html','jobsiteresources-site/terms.html']);
 const videoPath = 'media/pal-orientation-en-2026-08-17.mp4';
 const seen = new Set();
 const prepared = [];
@@ -30,7 +35,7 @@ for (const entry of inventory.entries) {
   assert.ok(!path.includes('\\') && !isAbsolute(path) && !path.split('/').some(p => !p || p.startsWith('.')));
   assert.ok(!seen.has(path.toLowerCase()), 'Duplicate or case-colliding path');
   seen.add(path.toLowerCase());
-  assert.ok(rootFiles.has(path) || /^assets\/(?:css|js|orientation-scenes)\/[A-Za-z0-9_./-]+\.(?:css|js|mjs|png)$/.test(path) || path === videoPath,
+  assert.ok(rootFiles.has(path) || preservedPages.has(path) || /^assets\/(?:css|js|orientation-scenes)\/[A-Za-z0-9_./-]+\.(?:css|js|mjs|png)$/.test(path) || path === videoPath,
     'Non-app file in Hosting inventory');
   let bytes;
   let gitBlob = null;
@@ -58,7 +63,8 @@ for (const entry of inventory.entries) {
   prepared.push({path, gitBlob, bytes, priorWorkingCopyBytes: entry.bytes,
     priorWorkingCopySha256: entry.sha256, sha256: sha(bytes)});
 }
-assert.equal(prepared.filter(e => e.gitBlob).length, 109);
+assert.equal(prepared.filter(e => e.gitBlob).length, 115);
+for (const path of [...preservedPages, 'PAL_Orientation_Canva_Narration.txt']) assert.ok(seen.has(path.toLowerCase()), 'Missing preserved static URL');
 assert.ok(prepared.some(e => e.path === videoPath));
 const stagingSource = git('show', `${sourceCommit}:firebase.staging.json`);
 const productionSource = git('show', `${sourceCommit}:firebase.json`);

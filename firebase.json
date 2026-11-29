@@ -23,7 +23,6 @@
       "scanner/**",
       "SECURITY_RULES_NOTES.md",
       "PAL_ORIENTATION_AI_VIDEO_PLAN.md",
-      "PAL_Orientation_Canva_Narration.txt",
       "PAL_Orientation_Canva_Storyboard.pptx",
       "PAL_Orientation_Draft_Video.avi",
       "**/.*",
@@ -45,8 +44,6 @@
       "tmp/**",
       "review_materials_tmp/**",
       "release/**",
-      "jobsiteresources-site/**",
-      "maintenance/**",
       "**/*.rules",
       "**/firebase-debug*.log"
     ],

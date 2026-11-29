@@ -17,7 +17,6 @@
       "tests/**",
       "tools/**",
       "outputs/**",
-      "jobsiteresources-site/**",
       "**/.*",
       "**/node_modules/**",
       "**/*.md",
@@ -31,7 +30,6 @@
       "tmp/**",
       "review_materials_tmp/**",
       "release/**",
-      "maintenance/**",
       "**/*.rules",
       "**/firebase-debug*.log"
     ],
