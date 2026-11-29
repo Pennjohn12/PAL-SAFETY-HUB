@@ -199,7 +199,9 @@ pal_main() {
   mkdir -m 700 -- "$EVIDENCE" || return 1
   trap 'pal_finish $?' EXIT
   trap 'PRIMARY=INTERRUPTED; exit 1' INT TERM
-  ulimit -f 32768 || return 1
+  # Bound every output file, including credential-tool diagnostics, to at most
+  # 256 KiB. Together with the request count this stays below the 24 MiB budget.
+  ulimit -f 256 || return 1
   timeout --signal=TERM --kill-after=5 30 gcloud auth list --format=json > "$EVIDENCE/account.json" 2> "$EVIDENCE/account-error.txt" || return 1
   jq -e --arg a "$ACCOUNT" 'length==1 and .[0].account==$a and .[0].status=="ACTIVE"' "$EVIDENCE/account.json" >/dev/null || return 1
   TOKEN=$(timeout --signal=TERM --kill-after=5 30 gcloud auth print-access-token --account="$ACCOUNT" 2> "$EVIDENCE/auth-error.txt") || return 1
