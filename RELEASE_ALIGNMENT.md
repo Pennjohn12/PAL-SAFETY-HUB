@@ -76,11 +76,39 @@ The original checkouts have not been cleaned or reset. GitHub Desktop can theref
 5. Promote the same approved code and file hashes to Production after Staging acceptance. Keep Production accounts, data, secrets, bucket names and service identities in Production; do not copy them into Staging.
 6. Verify live file hashes and server/rules versions against the release record. Keep an exact prior-version rollback plan. Repeat this GitHub -> Staging -> Production sequence for future changes.
 
+## Prepared website package and server dependency map
+
+The November 28 local preparation produced **110 website files / 129,810,583 bytes** from source checkpoint `c0508a899b1167738a67bf4cdb692ba1e460a591`: 109 exact committed Git blobs plus the existing 75,203,963-byte orientation video. Every written file and the complete output file set were verified. The manifest aggregate SHA-256 is `bb9dc0661f038e9f3f3a14944473f6775540861f118135fe01029e6f24236a4a`. The earlier working-copy inventory had CRLF differences in 28 files; each difference was verified to be line endings only, and the prepared package uses committed bytes. The original checkouts were not normalized or edited.
+
+The local package contains separate pending Hosting-only configurations with explicit Staging and Production sites, sharing the same `public` directory. Existing environment-specific headers are preserved. No backend, rules, tools, tests, private evidence or configuration files are inside that public directory. The media hash is `c416a79598d3bf7d82c9dbbb78286477780afcdce95e18648e01ce92e1cc8526`; its equality to the current live asset still needs verification. The preparation command is `tools/prepare-hosting-alignment.mjs`; it reads source and writes a fresh local directory only. **This is a verified local package, not an approved deployment or live acceptance.**
+
+Source tracing found 43 explicit exports across the five configured app entry points. Comparison below reuses the saved November 28 deployment inventory; it is not a fresh cloud observation or proof of matching implementation.
+
+| Source group | Explicit exports | Staging inventory | Production inventory | Release implication |
+| --- | ---: | --- | --- | --- |
+| Ordinary app services (`functions`) | 14 | Missing all 14 | All 14 region/name pairs present | Staging must receive qualified counterparts before it can test the same ordinary workflows. |
+| Public intake/vault | 17 | All names present | All names present | Several deployment hashes differ within and between environments; image/source/settings equivalence remains open. |
+| Account administration | 4 | All names present | Missing all four | Production frontend promotion depends on its matched account service and MFA qualification. |
+| Employee identity linking | 7 | All names present | Missing all seven | Preserve activation boundaries; presence in Staging is not permission to enable or promote. |
+| Staging health endpoint | 1 | Present | Absent | Intentional Staging-only endpoint, not a required Production addition. |
+
+Of the 26 direct callables configured in `assets/js/config/pal-firebase.js`, 10 have no matching Staging region/name entry: email, text, safety drafting, integration health, employee center/form submission, and the four daily-access operations. Production lacks the four configured account-management calls. This identifies missing dependencies, not proof that each path was invoked or failed. The extra Production `us-central1/submitEmployeeFieldForm` differs from the configured `us-east1` caller; preserve it until callers and rollback are established. No deletion is proposed.
+
+The scanner preparation script also referenced an omitted source patch. `scanner/clamav-v3.6.0/pal-hardening.patch` has now been restored as exact Git blob `96d9f1c115bf27b141f2001ffe746726d5a66990` from the retained November 17 checkpoint. Its patch structure covers 11 upstream paths and parses successfully; it was not applied, built, installed or executed. The new scanner README explains these limits. No scanner image-equivalence credit is inferred.
+
+### Next approval boundary: consolidated release comparison R01
+
+Prepared, **not run or approved**: one read-only session across `pal-safety-hub-staging` and `pal-safety-hub` to verify website file hashes/rollback versions, deployed function and scanner images/revisions/traffic, runtime identities and named non-secret configuration, plus the directly related bucket and invocation-policy metadata. Use existing authorized Google tooling/Console, with official documentation and installed-tool inspection included so setup does not require a new approval for each field.
+
+Limits: 60 minutes after verified readiness; at most 100 metadata calls, 160 function/service summary rows, 80 current/traffic revision details, six bucket metadata reads, six invocation-policy reads, six official documentation pages, 60 browser views/four temporary tabs, and 8 MiB retained filtered evidence. Sub-limits count within the total call budget. No submitted failed or uncertain request is repeated; recoverable UI navigation/setup errors before submission may be repaired, and independent read lanes may continue. Stop an affected lane on errors, unsupported safe projection, new/broader consent, concurrent rollout or exceeded limits.
+
+No app endpoints, customer/employee records, object contents, logs, secret values, tokens in output, SDK/emulator tests, downloads of source/images/packages, installation, builds, deployments, activation, traffic/permission/bucket/rules changes, deletion or cleanup. No paid compute is started. Existing roles, user tabs, source and evidence are preserved. The output is a concrete release comparison and the next executable release/test proposal; it does not itself authorize deployment. Exact target lists, input hashes and inspection limits are retained in the private alignment evidence directory.
+
 ## Still needed before a deployment can be prepared
 
 - A complete version comparison for backend artifacts, scanner service and their environment bindings. Deployed rule source is now identified above, but same-version behavior is not yet qualified. The function-name inventory alone is insufficient.
 - Runtime private-upload compatibility and Package 6 acceptance. The Storage-to-Firestore service permission prerequisite is now verified in both environments.
 - The missing implementation and qualification above. This is not solved by another generic approval.
-- One exact deployment manifest, required dependencies, synthetic acceptance cases and rollback targets. Do not run a broad `firebase deploy` from this review branch or activate incomplete features merely to make versions equal.
+- The website artifact and its local manifest are prepared above. The server/rules release manifest, synthetic acceptance cases and verified live rollback targets still need completion after the read-only comparison. Do not run a broad `firebase deploy` from this review branch or activate incomplete features merely to make versions equal.
 
 Source publication and read-only inventory changed no live settings or data. The separately approved Firebase Storage service-agent role additions in Staging and Production are the only live changes recorded above. The original working checkout and all prior evidence remain preserved.
