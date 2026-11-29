@@ -34,9 +34,11 @@ The complete active rules text displayed by Firebase Console was copied without 
 
 These are different between environments and from the newer rules in this review branch. They must be included in release compatibility review, not silently replaced.
 
-Both Storage Rules pages display a warning that cross-service database calls are not configured. In each project's IAM view, with Google-provided grants included, the matching Google-managed Firebase Storage service agent has the Cloud Storage for Firebase Service Agent role but no Firebase Rules Firestore Service Agent role. This is configuration evidence; no real upload/download was attempted to demonstrate a failure.
+The initial inspection found a warning in both Storage Rules pages that cross-service database calls were not configured. In each project's IAM view, with Google-provided grants included, the matching Google-managed Firebase Storage service agent had the Cloud Storage for Firebase Service Agent role but no Firebase Rules Firestore Service Agent role. This was configuration evidence; no real upload/download was attempted to demonstrate a failure.
 
-[Firebase documents](https://firebase.google.com/docs/rules/manage-deploy#manage_permissions_for_cross-service_cloud_storage_security_rules) that Storage rules using Firestore require this connection permission. The [Firebase Rules Firestore Service Agent role](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaserules) is `roles/firebaserules.firestoreServiceAgent`, containing `datastore.entities.get`. The specific proposed change is to add only that role to each project's own Firebase Storage service agent, preserving its existing roles. It is a separate permission change, not a rules or application deployment. No permission was changed and the Console's Fix issue button was not clicked.
+[Firebase documents](https://firebase.google.com/docs/rules/manage-deploy#manage_permissions_for_cross-service_cloud_storage_security_rules) that Storage rules using Firestore require this connection permission. The [Firebase Rules Firestore Service Agent role](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaserules) is `roles/firebaserules.firestoreServiceAgent`, containing `datastore.entities.get`. John approved adding only that role to each project's own Firebase Storage service agent, preserving its existing roles, with Staging verified before Production.
+
+**Permission result, November 28:** Staging's one role addition was saved and verified in IAM. Its original role remains present, and the fully loaded Firebase Storage Rules page no longer shows the cross-service warning or Fix issue button. Production remains unchanged: browser control timed out before its Edit principal dialog opened. A readback showed the original IAM list and only the original role. No Production Save was attempted, and the approved stop-on-error boundary ended this attempt without a retry. The remaining action is the same single Production role addition and configuration verification. This does not establish upload/download compatibility or rule behavior against live records. No rules were edited, no app data was accessed, and no deployment or runtime test ran.
 
 ## What this branch includes
 
@@ -77,8 +79,8 @@ The original checkouts have not been cleaned or reset. GitHub Desktop can theref
 ## Still needed before a deployment can be prepared
 
 - A complete version comparison for backend artifacts, scanner service and their environment bindings. Deployed rule source is now identified above, but same-version behavior is not yet qualified. The function-name inventory alone is insufficient.
-- The narrowly scoped Storage-to-Firestore service permission, followed by configuration verification; this alone does not prove private-upload compatibility or complete Package 6.
+- Complete the remaining Production Storage-to-Firestore service permission and configuration verification. Staging is verified; this alone does not prove private-upload compatibility or complete Package 6.
 - The missing implementation and qualification above. This is not solved by another generic approval.
 - One exact deployment manifest, required dependencies, synthetic acceptance cases and rollback targets. Do not run a broad `firebase deploy` from this review branch or activate incomplete features merely to make versions equal.
 
-The source snapshot and read-only inventory changed no live settings or data. The original working checkout and all prior evidence remain preserved.
+Source publication and read-only inventory changed no live settings or data. The separately approved Staging service permission is the only live change recorded above. The original working checkout and all prior evidence remain preserved.

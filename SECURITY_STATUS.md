@@ -12,7 +12,7 @@ Current full Storage execution, identity/MFA, private scanner invocation, browse
 
 The employee-certification upload UI remains unavailable and its new host/worker adapters are unregistered. The imported implementation preserves history and contains owner-bound contracts, but its actual private services, native provider behavior, scanner signature layer and isolated synthetic journey remain unqualified. No new employee upload authority is enabled by publishing this branch.
 
-The November 28 read-only comparison also found different active Firestore/Storage rule sources in Staging and Production, plus a cross-service permission warning in both. The named Firebase Storage service agents were checked in IAM; the documented Firestore lookup role was absent from their displayed grants. No rules, IAM roles or live data were changed. The proposed permission remedy and its limits are recorded in the alignment document.
+The November 28 read-only comparison also found different active Firestore/Storage rule sources in Staging and Production, plus a cross-service permission warning in both. The named Firebase Storage service agents were checked in IAM; the documented Firestore lookup role was absent from their displayed grants. Under John's subsequent specific approval, the role was added only in Staging: IAM shows both the original and new roles, and the Storage Rules warning cleared. Production was not changed because browser control failed before its permission editor opened; the attempt stopped without a retry. No rules, live data, deployments or runtime tests were changed or executed. The exact remaining permission action is recorded in the alignment document.
 
 ## What evidence means
 
