@@ -11,6 +11,13 @@ const sourceDigest='37976d7478c829adbe8c2bcef3edf8003d02ede5a3c5c77f6f77583c862d
 const project='pal-safety-hub-staging';
 const sourcePath='/home/jvpanettiere/.pal-p6-targeted-upload-build-r01/pal-p6-targeted-upload-source-r01.tar.gz';
 const configPath='/home/jvpanettiere/.pal-p6-targeted-upload-build-r01/build.json';
+// ALIGN-R04: exact index->linux/amd64 manifest association, metadata only.
+export const TARGETED_UPLOAD_LIFECYCLE=Object.freeze({
+  reference:'docker.io/buildpacksio/lifecycle@sha256:ab9758c4ed750f3549fe6ad98152aeaeda51879a5ddd0b3231baea439fb88926',
+  indexSha256:'cbb03f9ef71e9b80416445cfee8b6869805e98924090c49ee03404daa73bab3a',
+  indexBytes:1392,manifestBytes:2522,version:'0.21.14',os:'linux',architecture:'amd64',
+  imageExecuted:false
+});
 
 // ALIGN-R03 created the dedicated account and retained-image repository and
 // verified the three scoped grants. Source-object ownership and actual build
@@ -105,6 +112,7 @@ function explicitConfiguration(resources,images){
   // that option's acceptance by the retained pack binary or lifecycle.
   const packArgs=Object.freeze(['pack','build',resources.image,
     '--builder',PROSPECTIVE_UPLOAD_BUILDER.image,'--run-image',images.run.reference,
+    '--lifecycle-image',TARGETED_UPLOAD_LIFECYCLE.reference,
     '--network','cloudbuild','--publish','--env','GOOGLE_NODE_RUN_SCRIPTS=']);
   const value=Object.freeze({
     steps:Object.freeze([
@@ -113,7 +121,8 @@ function explicitConfiguration(resources,images){
         args:Object.freeze(['pull',resources.image])})
     ]),
     images:Object.freeze([resources.image]),serviceAccount:resources.buildAccount,
-    timeout:'900s',queueTtl:'300s',options:Object.freeze({logging:resources.logging})
+    timeout:'900s',queueTtl:'300s',options:Object.freeze({logging:resources.logging,
+      sourceProvenanceHash:Object.freeze(['SHA256'])})
   });
   const text=JSON.stringify(value,null,2)+'\n',bytes=Buffer.from(text);
   return Object.freeze({path:configPath,value,text,bytes:bytes.length,sha256:hash(bytes),
@@ -171,16 +180,18 @@ export function buildTargetedUploadBuildRecipe(input=defaults){
       resources:Object.freeze({...resources}),environment:Object.freeze({...env}),
       source:Object.freeze({path:sourcePath,bytes:54751,sha256:sourceDigest,files:manifest.files}),
       builder:PROSPECTIVE_UPLOAD_BUILDER,builderConfiguration,
-      helperImages,packEntrypoint,configuration,commandFullyPinned:false,
+      helperImages,lifecycleImage:TARGETED_UPLOAD_LIFECYCLE,packEntrypoint,configuration,commandFullyPinned:false,
+      legacySubmissionPermitted:false,
+      submissionMeaning:'The gcloud argument vector is historical preparation only. ALIGN-R04 established its missing create-only source precondition. Use the separately prepared REST supervisor after its own approval.',
       launch:Object.freeze({mode:'generic-package-start',target:'createPublicIntakeUploadV2',
         command:'functions-framework --source=. --target=createPublicIntakeUploadV2 --signature-type=http',
         functionBuildTransformRequested:false,applicationBuildScriptsRequested:false,runtimeQualified:false}),
       limits:Object.freeze({proposedBuildSeconds:900,proposedQueueSeconds:300,invocations:1,automaticResubmission:false}),
       missing:Object.freeze([
-        'exact pack --run-image option contract and helper/lifecycle compatibility; script source alone is insufficient',
+        'native pack --run-image/--lifecycle-image acceptance and helper/lifecycle compatibility; retained source alone is insufficient',
         'selected image compatibility and frozen dependency/lifecycle qualification',
         'source/destination absence, ownership, output preservation and explicit effective build/logging authority',
-        'qualified gcloud host and source-upload generation/receipt association',
+        'native create-only REST source-upload generation/receipt association',
         'bounded output, queue supervision, lost-create response handling and owned cancellation',
         'separate execution approval; no deployment or traffic authority'
       ])

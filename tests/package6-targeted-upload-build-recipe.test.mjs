@@ -27,7 +27,7 @@ test('actual archive composes with one explicit build-only argument vector and r
   assert.deepEqual(build,plan.configuration.value);
   assert.equal(build.serviceAccount,resources.buildAccount);
   assert.equal(build.timeout,'900s');assert.equal(build.queueTtl,'300s');
-  assert.deepEqual(build.options,{logging:'CLOUD_LOGGING_ONLY'});
+  assert.deepEqual(build.options,{logging:'CLOUD_LOGGING_ONLY',sourceProvenanceHash:['SHA256']});
   assert.equal(Object.hasOwn(build,'logsBucket'),false);
   assert.deepEqual(build.images,[resources.image]);
   assert.equal(resources.image,'us-central1-docker.pkg.dev/pal-safety-hub-staging/pal-reviewed-releases/pal-p6-targeted-upload:source-37976d7478c829ad');
@@ -35,7 +35,8 @@ test('actual archive composes with one explicit build-only argument vector and r
   const [packStep,dockerStep]=build.steps;
   assert.equal(packStep.name,plan.helperImages.pack.reference);
   assert.deepEqual(packStep.args,['pack','build',resources.image,'--builder',plan.builder.image,
-    '--run-image',plan.helperImages.run.reference,'--network','cloudbuild','--publish','--env','GOOGLE_NODE_RUN_SCRIPTS=']);
+    '--run-image',plan.helperImages.run.reference,'--lifecycle-image',plan.lifecycleImage.reference,
+    '--network','cloudbuild','--publish','--env','GOOGLE_NODE_RUN_SCRIPTS=']);
   assert.equal(dockerStep.name,plan.helperImages.docker.reference);
   assert.deepEqual(dockerStep.args,['pull',resources.image]);
   for(const step of build.steps){
@@ -80,7 +81,10 @@ test('actual archive composes with one explicit build-only argument vector and r
   }
   // Exact references in a proposed Build body are not CLI/runtime acceptance.
   assert.equal(plan.commandFullyPinned,false);
-  assert.ok(plan.missing.some(value=>value.includes('--run-image option contract')));
+  assert.ok(plan.missing.some(value=>value.includes('--run-image/--lifecycle-image')));
+  assert.equal(plan.legacySubmissionPermitted,false);
+  assert.equal(plan.lifecycleImage.imageExecuted,false);
+  assert.equal(plan.lifecycleImage.reference,'docker.io/buildpacksio/lifecycle@sha256:ab9758c4ed750f3549fe6ad98152aeaeda51879a5ddd0b3231baea439fb88926');
 });
 
 test('function transforms, app scripts, activation, secrets and arbitrary extra flags cannot enter the build',()=>{
