@@ -30,6 +30,30 @@ pal_r11_http() {
   rc=$?; (( rc == 0 && $(wc -c < "$RESPONSE") <= 262144 )) || return 1
   [[ $HTTP == 200 ]] && jq -e 'type=="object" and (.error//null)==null' "$RESPONSE" >/dev/null
 }
+# googleapis/googleapis fc38bc195c0db21fbf363f2b6d824b191e7496d1:
+# RevisionScaling.min_instance_count and BuildConfig.enable_automatic_updates
+# have implicit proto3 presence. Only absent scalar defaults are normalized.
+# Missing parents, explicit null/wrong types and non-default values stay denied.
+# This does not accept metadata-only, unfinished or missing Operations.
+pal_r11_response_matches() {
+  jq -e --slurpfile p "$1" '
+    def scaling_defaults:
+      if type!="object" then error("SCALING_OBJECT_REQUIRED")
+      elif has("minInstanceCount") then .
+      else .+{minInstanceCount:0} end;
+    def automatic_updates_off:
+      if type!="object" then false
+      elif has("enableAutomaticUpdates") then .enableAutomaticUpdates==false
+      else true end;
+    .done==true and (.error//null)==null and .response.name==$p[0].name and
+    .response.template.containers==$p[0].template.containers and
+    .response.template.serviceAccount==$p[0].template.serviceAccount and
+    (.response.template.scaling|scaling_defaults)==$p[0].template.scaling and
+    .response.template.revision==$p[0].template.revision and
+    .response.traffic==$p[0].traffic and
+    (.response.buildConfig|automatic_updates_off)
+  ' "$2" >/dev/null
+}
 pal_r11_run() {
   local current serving i
   PRIMARY=BASELINE_CHECK
@@ -60,14 +84,7 @@ pal_r11_run() {
     pal_r11_http operation GET "https://run.googleapis.com/v2/$OP" || return 1
     jq -e --arg op "$OP" '.name==$op and (.error//null)==null' "$RESPONSE" >/dev/null || return 1
   done
-  jq -e --slurpfile p "$EVIDENCE/candidate.json" '
-    .done==true and (.error//null)==null and .response.name==$p[0].name and
-    .response.template.containers==$p[0].template.containers and
-    .response.template.serviceAccount==$p[0].template.serviceAccount and
-    .response.template.scaling==$p[0].template.scaling and
-    .response.template.revision==$p[0].template.revision and
-    .response.traffic==$p[0].traffic and .response.buildConfig.enableAutomaticUpdates==false
-  ' "$RESPONSE" >/dev/null || return 1
+  pal_r11_response_matches "$EVIDENCE/candidate.json" "$RESPONSE" || return 1
   PRIMARY=VALIDATED_SERVICE_UNCHANGED_UNCONFIRMED
   pal_r11_http unchanged GET "$API" || return 1
   jq -en --slurpfile b "$BASELINE" --slurpfile c "$RESPONSE" '$b[0]==$c[0]' >/dev/null || return 1
