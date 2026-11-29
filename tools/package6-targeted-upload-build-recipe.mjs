@@ -12,13 +12,14 @@ const project='pal-safety-hub-staging';
 const sourcePath='/home/jvpanettiere/.pal-p6-targeted-upload-build-r01/pal-p6-targeted-upload-source-r01.tar.gz';
 const configPath='/home/jvpanettiere/.pal-p6-targeted-upload-build-r01/build.json';
 
-// Proposed NEW names only. Existence, absence, ownership and permissions have
-// NOT been inspected. These constants neither grant authority nor create them.
+// ALIGN-R03 created the dedicated account and retained-image repository and
+// verified the three scoped grants. Source-object ownership and actual build
+// behavior remain unqualified. These constants do not execute a build.
 export const PROPOSED_TARGETED_UPLOAD_BUILD_RESOURCES=Object.freeze({
   buildAccount:`projects/${project}/serviceAccounts/pal-staging-p6-build@${project}.iam.gserviceaccount.com`,
   sourceStaging:'gs://gcf-v2-sources-353920863212-us-central1/pal-p6-targeted-upload-build-r01/source',
   logging:'CLOUD_LOGGING_ONLY',
-  image:`us-central1-docker.pkg.dev/${project}/gcf-artifacts/pal-p6-targeted-upload:source-${sourceDigest.slice(0,16)}`
+  image:`us-central1-docker.pkg.dev/${project}/pal-reviewed-releases/pal-p6-targeted-upload:source-${sourceDigest.slice(0,16)}`
 });
 const environment=Object.freeze({GOOGLE_NODE_RUN_SCRIPTS:''});
 const defaults=Object.freeze({resources:PROPOSED_TARGETED_UPLOAD_BUILD_RESOURCES,environment});

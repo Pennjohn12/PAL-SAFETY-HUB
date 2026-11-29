@@ -30,6 +30,7 @@ test('actual archive composes with one explicit build-only argument vector and r
   assert.deepEqual(build.options,{logging:'CLOUD_LOGGING_ONLY'});
   assert.equal(Object.hasOwn(build,'logsBucket'),false);
   assert.deepEqual(build.images,[resources.image]);
+  assert.equal(resources.image,'us-central1-docker.pkg.dev/pal-safety-hub-staging/pal-reviewed-releases/pal-p6-targeted-upload:source-37976d7478c829ad');
   assert.equal(build.steps.length,2);
   const [packStep,dockerStep]=build.steps;
   assert.equal(packStep.name,plan.helperImages.pack.reference);
@@ -95,6 +96,9 @@ test('function transforms, app scripts, activation, secrets and arbitrary extra 
 });
 
 test('wrong project, runtime/default identity, changed image, source or logging policy deny',()=>{
+  const previousDestination=valid();
+  previousDestination.resources.image=resources.image.replace('/pal-reviewed-releases/','/gcf-artifacts/');
+  rejected(previousDestination);
   for(const name of Object.keys(resources)){
     const differentDestination=resources[name].includes('staging')?resources[name].replace('staging','production'):resources[name]+'-other';
     for(const value of ['',null,resources[name]+'\n--config=other',differentDestination]){

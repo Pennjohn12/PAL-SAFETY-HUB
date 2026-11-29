@@ -1,6 +1,6 @@
 # PAL source and release alignment
 
-Updated November 29, 2026, New York. The November 28 inventory and ALIGN-R01 inspected serving revisions, named storage settings and invocation policies. ALIGN-R02 subsequently checked the Staging build prerequisites and current Hosting channel. Findings below distinguish live traffic from newer unused configurations.
+Updated November 29, 2026, New York. The November 28 inventory and ALIGN-R01 inspected serving revisions, named storage settings and invocation policies. ALIGN-R02 checked build prerequisites and the current Hosting channel. ALIGN-R03 has now created and verified the dedicated Staging build foundation. Findings below distinguish these configuration changes from live application acceptance.
 
 ## Current status
 
@@ -138,13 +138,31 @@ Three service-account policy requests mistakenly used GET; the installed SDK sou
 
 Installed gcloud 592.0.0 source shows that local submission generates a randomized source object name, records the returned object generation, creates a build and uses the returned operation metadata to identify it. Asynchronous submission avoids automatic log streaming; cancellation addresses a specified build. This source review does not qualify actual transport retry/lost-acknowledgement behavior, source creation preconditions, cancellation completion, dependency execution or image startup. No unchanged passing suite was repeated.
 
+### ALIGN-R03 result: Staging build foundation complete
+
+**All five approved changes succeeded and were read back.** The session completed November 29 at 05:45:25 UTC, with credentials and raw policy variables cleared by 05:47:09 UTC. It made 15 metadata/permission reads, five mutations and one owned-operation status read. The two initial 404 responses established that the new account and repository did not already exist. No submitted request failed or was retried.
+
+| Completed configuration | Verified result |
+| --- | --- |
+| Dedicated build identity | `pal-staging-p6-build@pal-safety-hub-staging.iam.gserviceaccount.com`, immutable unique ID `112729042195689433796`. No keys or runtime grants were created. |
+| Preserved image destination | New `us-central1/pal-reviewed-releases` Docker repository: immutable tags, no cleanup policies, cleanup dry-run enabled and vulnerability scanning disabled. The creation operation completed. No image was uploaded. |
+| Source permission | Only the new build account was added as `roles/storage.objectViewer`, conditional on the exact `pal-p6-targeted-upload-build-r01/source/` object prefix in the existing source bucket. |
+| Output permission | Only the new build account received `roles/artifactregistry.writer` on the new repository. |
+| Build logging permission | Only the new build account was added to the existing unconditional Staging `roles/logging.logWriter` binding. |
+
+For each of the three policy writes, canonical comparison confirmed that the write response and fresh readback exactly matched the original policy plus the approved addition. Existing bindings were preserved. Source-bucket settings also matched their pre-write projection except for metageneration advancing from 2 to 3 after the IAM update. Versioning, lifecycle, locked uniform access, public-access prevention and seven-day soft delete were unchanged. The old `gcf-artifacts` deletion policy, application buckets, runtime identities and Production were untouched.
+
+The filtered remote report was copied locally and verified against its remote byte count and SHA-256: 7,441 bytes, `2338be2ef4569136136445cdd5670945263f8b36e3daa35f3f76a49df4a2cf98`. Private evidence remains outside the repository. Two initial local shell formatting/account-selection issues were corrected before any API request; no account configuration or submitted request was retried. No build, source/image transfer, dependency installation, app-data access, deployment, activation or cleanup ran. The existing Cloud Shell tab was preserved at its normal prompt; no owned background application process was started.
+
+**Local integration completed:** the source recipe now targets `pal-reviewed-releases/pal-p6-targeted-upload:source-37976d7478c829ad`. The two affected offline checks passed, including rejection of the old `gcf-artifacts` destination. They used retained text/JSON fixtures and built-in Node modules; no SDK, network, image or build executed. The 54,751-byte targeted source archive is unchanged, SHA-256 `37976d7478c829adbe8c2bcef3edf8003d02ede5a3c5c77f6f77583c862d35b9`. This verifies recipe preparation, not image equivalence or private-upload behavior.
+
 ### Next executable boundary
 
-**ALIGN-R03 is the proposed Staging build-foundation setup, not a build or deployment.** The exact private request defines a new dedicated build account, a separate `pal-reviewed-releases` Docker repository with immutable tags and no automatic cleanup, and three minimal grants: source-read access restricted to the prepared upload prefix, writer access to the new repository, and Staging build logging. Existing app buckets, runtime accounts, the current repository and Production remain unchanged. Fresh absence/authority checks and supported request-schema verification precede any write. Unexpected state stops the affected operation rather than adopting an existing resource or broadening permissions.
+**ALIGN-R04 is a consolidated remaining-build-check request, not a build or deployment.** It covers the still-unpinned `buildpacksio/lifecycle:0.21.14` image metadata, supported create-only source upload and exact regional build/create/get/cancel contracts, and the caller's remaining source-upload/build/act-as permissions. The retained November 15 source review already establishes that the current pack path fetches that additional lifecycle image and that local `gcloud builds submit` lacks the required create-only upload precondition. Those findings are reused, not rediscovered. Adding `--trust-builder` or silently accepting a floating image would not resolve them safely.
 
-This proposal is prepared but **not approved or run**. It permits at most five named mutations under a separate approval, with exact verification and preserved evidence. Partial completion does not authorize automatic deletion or rollback. Source transfer, build execution, deployment and runtime acceptance remain separate pending actions.
+R04 is prepared for a separate approval and **has not run**. Its exact private request excludes source transfer, image layers, dependency installation, build submission, permission changes and deployment. The R03 authority is consumed and does not authorize those next requests.
 
-The existing targeted-upload source and recipe remain explicitly not execution-ready. The recipe must eventually bind the approved preserved destination; source transfer receipt, frozen dependency/lifecycle behavior, bounded supervision/cancellation and image/startup acceptance remain unfinished or unqualified. The source recipe is a plan, not authorization to run it. The same constraints apply to the ordinary Staging services and Production account-service promotion.
+The targeted-upload recipe remains explicitly not execution-ready. A create-only source transfer with acknowledged generation/content, bounded build supervision and owned cancellation still need a concrete executor based on the verified method contracts. Dependency/lifecycle behavior and image startup remain unqualified. The next actual build proposal must include these controls, the resolved lifecycle digest, costs and preservation; an incomplete executor is not a ready build. The same release constraints apply to the ordinary Staging services and Production account-service promotion.
 
 ## Still needed before a deployment can be prepared
 
@@ -153,4 +171,4 @@ The existing targeted-upload source and recipe remain explicitly not execution-r
 - The missing implementation and qualification above. This is not solved by another generic approval.
 - The corrected website artifact and its local manifest are prepared above. The server/rules release manifest, synthetic acceptance cases and executable rollback procedures still need completion. Prior Hosting and serving revision targets are identified; restoration has not been executed. Do not run a broad `firebase deploy` from this review branch or activate incomplete features merely to make versions equal.
 
-Source publication and read-only inventory changed no live settings or data. The separately approved Firebase Storage service-agent role additions in Staging and Production are the only live changes recorded above. The original working checkout and all prior evidence remain preserved.
+Source publication and read-only inventory changed no live settings or data. The live changes recorded above are the separately approved Firebase Storage service-agent role additions in both environments and ALIGN-R03's dedicated Staging build foundation. No application deployment or data change has occurred. The original working checkout and all prior evidence remain preserved.
