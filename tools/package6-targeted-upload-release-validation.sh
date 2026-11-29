@@ -2,7 +2,7 @@
 # ALIGN-R11 proposal: validateOnly. No deployment/traffic change branch exists.
 # Transport/admission follows the accepted R10 reader; no automatic retry.
 pal_r11_init() {
-  ROOT=/home/jvpanettiere/.pal-align-r11
+  ROOT=/home/jvpanettiere/.pal-align-r14
   EVIDENCE="$ROOT/evidence"
   BASELINE=/home/jvpanettiere/.pal-align-r10/evidence/service.json
   SERVICE='projects/pal-safety-hub-staging/locations/us-central1/services/createpublicintakeuploadv2'

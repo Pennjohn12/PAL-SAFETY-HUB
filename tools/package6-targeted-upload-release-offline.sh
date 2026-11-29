@@ -3,7 +3,7 @@
 set -uo pipefail
 set -C
 umask 077
-[[ $# == 1 && $1 == --offline-only && $PWD == /home/jvpanettiere/.pal-align-r11 ]] || exit 1
+[[ $# == 1 && $1 == --offline-only && $PWD == /home/jvpanettiere/.pal-align-r14 ]] || exit 1
 [[ ! -L $PWD && $(stat -c '%U:%a' "$PWD") == jvpanettiere:700 && ! -e offline-evidence && ! -e offline-pass.sha256 ]] || exit 1
 bash -n validate.sh || exit 1
 source validate.sh || exit 1
