@@ -143,18 +143,25 @@ pal_release_run() {
   ' "$RESPONSE" >/dev/null || return 1
   PRIMARY=POST_STATE_UNCONFIRMED
 }
+# The v2 Service field latest_ready_revision names the latest revision SERVING
+# traffic (googleapis fc38bc1 service.proto:473). For this deliberately untagged,
+# zero-traffic candidate it must remain the preserved serving revision. Candidate
+# readiness is checked independently against its immutable Revision above.
+pal_release_final_state_matches() {
+  jq -e --arg created "$SERVICE/revisions/$REVISION" --arg serving "$SERVICE/revisions/$OLD_REVISION" '
+    .generation=="7" and .observedGeneration=="7" and
+    ((has("reconciling")|not) or .reconciling==false) and
+    .terminalCondition.state=="CONDITION_SUCCEEDED" and
+    .latestCreatedRevision==$created and .latestReadyRevision==$serving
+  ' "$1" >/dev/null
+}
 pal_release_controller() {
   local rc=0
   pal_release_run || rc=$?
   if (( APPLIES == 0 )); then CLOSURE=NO_MUTATION_DISPATCHED; return 1; fi
   pal_release_observe || { CLOSURE=POST_STATE_UNCONFIRMED; return 1; }
   (( rc == 0 && RESTORES == 0 )) && [[ $CLOSURE == OLD_TRAFFIC_RETAINED ]] || return 1
-  jq -e --arg ready "$SERVICE/revisions/$REVISION" '
-    .generation=="7" and .observedGeneration=="7" and
-    ((has("reconciling")|not) or .reconciling==false) and
-    .terminalCondition.state=="CONDITION_SUCCEEDED" and
-    .latestCreatedRevision==$ready and .latestReadyRevision==$ready
-  ' "$CURRENT" >/dev/null || return 1
+  pal_release_final_state_matches "$CURRENT" || return 1
   PRIMARY=CANDIDATE_READY_DISABLED_NO_TRAFFIC
 }
 pal_release_finish() {

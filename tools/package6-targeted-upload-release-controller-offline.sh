@@ -35,7 +35,7 @@ pal_release_http() {
         (.template|del(.revision,.scaling,.containers))==($b[0].template|del(.revision,.scaling,.containers)) and
         (.template.containers[0]|del(.image,.env,.baseImageUri,.resources.limits.memory))==($b[0].template.containers[0]|del(.image,.env,.baseImageUri,.resources.limits.memory))
       ' "$body" >/dev/null || return 1
-      jq --slurpfile p "$CANDIDATE" --arg rev "$SERVICE/revisions/$REVISION" '.template=$p[0].template|.traffic=$p[0].traffic|.buildConfig.enableAutomaticUpdates=false|.generation="7"|.observedGeneration="7"|.etag="new-etag"|.latestCreatedRevision=$rev|.latestReadyRevision=$rev|.terminalCondition={state:"CONDITION_SUCCEEDED"}|.trafficStatuses=[{type:"TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION",revision:"createpublicintakeuploadv2-00005-ril",percent:100}]' "$BASELINE" > "$EVIDENCE/normal-post.json" || return 1
+      jq --slurpfile p "$CANDIDATE" --arg s "$SERVICE" --arg rev "$SERVICE/revisions/$REVISION" '.template=$p[0].template|.traffic=$p[0].traffic|.buildConfig.enableAutomaticUpdates=false|.generation="7"|.observedGeneration="7"|.etag="new-etag"|.latestCreatedRevision=$rev|.latestReadyRevision=($s+"/revisions/createpublicintakeuploadv2-00005-ril")|.terminalCondition={state:"CONDITION_SUCCEEDED"}|.trafficStatuses=[{type:"TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION",revision:"createpublicintakeuploadv2-00005-ril",percent:100}]' "$BASELINE" > "$EVIDENCE/normal-post.json" || return 1
       FAKE_POST="$EVIDENCE/normal-post.json"
       if [[ $CASE == lost-ack-unchanged ]]; then FAKE_POST="$BASELINE"; return 1; fi
       if [[ $CASE == lost-ack-candidate ]]; then return 1; fi
