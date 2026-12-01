@@ -1,6 +1,18 @@
 # Security status and evidence boundaries
 
-Updated November 29, 2026. This is a review orientation document, not a certification or independent security attestation. [Current release alignment](RELEASE_ALIGNMENT.md) records the source import and fresh live observations.
+Updated November 30, 2026. This is a review orientation document, not a certification or independent security attestation. [Current release alignment](RELEASE_ALIGNMENT.md) records the source import and fresh live observations.
+
+## November 30 local email accounting correction
+
+John authorized the concurrent-accounting portion of OWASP review finding F7. Manual app email, weekly certification email and owner-alert email now use `functions/email-usage-accounting.js`. A database transaction reads the current configured limit and reserves recipient allowance before any provider call. Accepted responses transfer that allowance to `emailSent`; recognized request rejections release only their own reservation. Transport errors, malformed replies, server errors and uncertain database acknowledgements do not release potentially used allowance or trigger another send.
+
+Reservation records are stored under `usage/{month}/emailReservations/{id}`, with count, state, provider receipt ID when known, and server timestamps; no message body or recipient addresses are added there. Existing default-deny rules keep that subcollection unavailable to browser clients. `emailReserved` contributes to integration-health usage while `emailSent` continues to count provider-accepted recipient units, not proven inbox delivery. Other usage fields are preserved. Provider dispatch remains outside retryable transaction callbacks.
+
+**Local validation: 24/24 focused offline checks passed**, including the 2,990-plus-two-batches-of-ten race, concurrent under-limit sends, rejection/unknown outcomes, reservation and settlement acknowledgement loss, month rollover, corrupt counters, all three actual handler source paths, authorization denial and the integration-health projection. Checks used Node 22.23.2 (verified SHA-256 `0d0f5e39f9f3d9587bc19f73eab3c2c9c4903fd02d6dbf9c853dd81b3d95fad4`), built-in tools and an injected in-memory database/provider. Retained Resend 4.8.0 implementation/type text was read to distinguish explicit request rejections from its `application_error` transport/parse failures; no SDK was imported or evaluated. JavaScript syntax and whitespace checks passed.
+
+**Not deployed or live-qualified.** No SDK/emulator execution, provider email, cloud call, permission change, installation, build or deployment ran for this correction. Before release, qualify the real database transaction behavior and provider responses under a separately approved test scope and coordinate all three senders so old counter-only code cannot overlap the corrected version. Uncertain reservations need investigation; this correction adds no automatic reconciliation, refund, expiry or cross-request duplicate-send guarantee. Existing post-send logs can still fail independently of delivery, so this narrow correction is not closure of every email recovery concern or of the full OWASP review.
+
+The configured monthly limit, 3,000-recipient default, 25-recipient normalization and stop-at-limit behavior are unchanged. The choice between stopping, warning or approved automatic overage is parked in [Planned upgrades](PLANNED_UPGRADES.md). Existing owner-alert sends also share this allowance; immediate notification at exhaustion is not guaranteed by this fix. Existing release/image acceptance applies only to its recorded older bytes and does not cover this new source.
 
 ## Which version is being reviewed?
 

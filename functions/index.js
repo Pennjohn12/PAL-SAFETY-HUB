@@ -4,6 +4,7 @@ const { housekeepingPromptGuidance } = require('./approved-safety-guidance');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const { Resend } = require('resend');
+const { createEmailUsageAccounting } = require('./email-usage-accounting');
 const twilio = require('twilio');
 const crypto = require('crypto');
 const {classifySmsSendFailure} = require('./sms-send-outcome-policy');
@@ -20,6 +21,10 @@ const {evaluateOfficeAuthority,normalizeUsPhone,renderSmsMessage}
 admin.initializeApp();
 
 const db = admin.firestore();
+const emailUsageAccounting = createEmailUsageAccounting({
+  db, serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  makeError: (code, message) => new HttpsError(code, message)
+});
 const resendApiKey = defineSecret('RESEND_API_KEY');
 const openaiApiKey = defineSecret('OPENAI_API_KEY');
 const twilioAccountSid = defineSecret('TWILIO_ACCOUNT_SID');
@@ -147,7 +152,7 @@ async function getIntegrationHealthData() {
   return {
     usageId,
     services: [
-      service('email', usage.emailSent, settings.emailMonthlyLimit || usage.emailMonthlyLimit, 3000, 80),
+      service('email', Number(usage.emailSent || 0) + Number(usage.emailReserved || 0), settings.emailMonthlyLimit || usage.emailMonthlyLimit, 3000, 80),
       service('sms', usage.smsSent, settings.smsMonthlyLimit || usage.smsMonthlyLimit, 1000, 75),
       service('ai', usage.aiGenerations, settings.aiMonthlyLimit || usage.aiMonthlyLimit, 500, 75)
     ],
@@ -259,35 +264,6 @@ async function releaseAiGeneration(usageId) {
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
   });
-}
-
-async function getEmailLimit() {
-  const snap = await db.collection('integrationSettings').doc('pal').get();
-  const data = snap.exists ? snap.data() || {} : {};
-  const limit = Number(data.emailMonthlyLimit || 3000);
-  return Number.isFinite(limit) && limit > 0 ? limit : 3000;
-}
-
-async function checkEmailUsage(count) {
-  const usageId = currentUsageId();
-  const usageRef = db.collection('usage').doc(usageId);
-  const monthlyLimit = await getEmailLimit();
-  const snap = await usageRef.get();
-  const data = snap.exists ? snap.data() || {} : {};
-  const used = Number(data.emailSent || 0);
-  if (used + count > monthlyLimit) {
-    throw new HttpsError('resource-exhausted', 'Monthly email limit reached.');
-  }
-  return { usageId, monthlyLimit };
-}
-
-async function recordEmailUsage(usageId, count, monthlyLimit) {
-  await db.collection('usage').doc(usageId).set({
-    month: usageId,
-    emailSent: admin.firestore.FieldValue.increment(count),
-    emailMonthlyLimit: monthlyLimit,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp()
-  }, { merge: true });
 }
 
 async function logEmailEvent(payload) {
@@ -406,38 +382,30 @@ exports.sendAppEmail = onCall({
     throw new HttpsError('invalid-argument', 'Email body is required.');
   }
 
-  const { usageId, monthlyLimit } = await checkEmailUsage(recipients.length);
   const resend = new Resend(resendApiKey.value());
   const from = process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>';
   const replyTo = process.env.RESEND_REPLY_TO || access.email || undefined;
 
-  let result;
+  let result, usageId;
   try {
-    result = await resend.emails.send({
-      from,
-      to: recipients,
-      subject,
-      html: html || undefined,
-      text: text || undefined,
-      replyTo
-    });
+    ({ result, usageId } = await emailUsageAccounting.send({
+      usageId: currentUsageId(), recipientCount: recipients.length,
+      dispatch: () => resend.emails.send({
+        from,
+        to: recipients,
+        subject,
+        html: html || undefined,
+        text: text || undefined,
+        replyTo
+      })
+    }));
   } catch (error) {
     await recordIntegrationFailure({
       service: 'email', feature, code: error?.code, message: error?.message,
       actorUid: request.auth.uid, actorEmail: access.email
     }).catch(logError => console.error('Email failure logging failed', logError));
-    throw new HttpsError('internal', 'The email provider could not be reached. Try again shortly.');
+    throw error;
   }
-
-  if (result.error) {
-    await recordIntegrationFailure({
-      service: 'email', feature, code: result.error.name, message: result.error.message,
-      actorUid: request.auth.uid, actorEmail: access.email
-    }).catch(logError => console.error('Email failure logging failed', logError));
-    throw new HttpsError('internal', result.error.message || 'Email provider failed.');
-  }
-
-  await recordEmailUsage(usageId, recipients.length, monthlyLimit);
 
   await db.collection('integrationEmailLogs').add({
     provider: 'resend',
@@ -1004,16 +972,16 @@ exports.sendWeeklyCertWatch = onSchedule({
   try {
     const employeeSnap = await db.collection('employees').get();
     const report = buildScheduledCertWatch(employeeSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })), localDate);
-    const { usageId, monthlyLimit } = await checkEmailUsage(recipients.length);
     const resend = new Resend(resendApiKey.value());
-    const result = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
-      to: recipients,
-      subject: 'PAL Certification Watch - Expired and 30-Day Certs',
-      text: report.text
+    const { result, usageId } = await emailUsageAccounting.send({
+      usageId: currentUsageId(), recipientCount: recipients.length,
+      dispatch: () => resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
+        to: recipients,
+        subject: 'PAL Certification Watch - Expired and 30-Day Certs',
+        text: report.text
+      })
     });
-    if (result.error) throw new Error(result.error.message || 'Email provider failed.');
-    await recordEmailUsage(usageId, recipients.length, monthlyLimit);
     await db.collection('integrationEmailLogs').add({
       provider: 'resend', providerId: result.data?.id || '', feature: 'certification-watch-weekly',
       to: recipients, subject: 'PAL Certification Watch - Expired and 30-Day Certs',
@@ -1094,16 +1062,16 @@ exports.monitorIntegrationHealth = onSchedule({
   lines.push('', 'Open the admin Integrations tab for current usage and failure history. No provider pricing or credentials are included in this alert.');
 
   try {
-    const { usageId, monthlyLimit } = await checkEmailUsage(recipients.length);
     const resend = new Resend(resendApiKey.value());
-    const result = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
-      to: recipients,
-      subject: 'PAL Safety Hub - Integration Usage or Failure Alert',
-      text: lines.join('\n')
+    const { result, usageId } = await emailUsageAccounting.send({
+      usageId: currentUsageId(), recipientCount: recipients.length,
+      dispatch: () => resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
+        to: recipients,
+        subject: 'PAL Safety Hub - Integration Usage or Failure Alert',
+        text: lines.join('\n')
+      })
     });
-    if (result.error) throw new Error(result.error.message || 'Email provider failed.');
-    await recordEmailUsage(usageId, recipients.length, monthlyLimit);
     await db.collection('integrationEmailLogs').add({
       provider: 'resend', providerId: result.data?.id || '', feature: 'integration-health-alert',
       to: recipients, subject: 'PAL Safety Hub - Integration Usage or Failure Alert',
