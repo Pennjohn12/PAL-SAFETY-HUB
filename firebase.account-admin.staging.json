@@ -1,0 +1,7 @@
+{
+  "functions": [{
+    "source": "functions-account-admin",
+    "codebase": "account-admin-v1",
+    "ignore": ["node_modules", ".git", "firebase-debug.log", "firebase-debug.*.log"]
+  }]
+}

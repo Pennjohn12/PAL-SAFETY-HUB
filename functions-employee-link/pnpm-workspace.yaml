@@ -1,0 +1,16 @@
+packages:
+  - .
+
+overrides:
+  qs: 6.16.1
+  uuid: 11.1.1
+  fast-uri: 3.1.9
+  '@grpc/grpc-js': 1.14.5
+  proxy-addr: 2.0.8
+  'body-parser@>=2.0.0 <2.4.0': 2.4.0
+
+# Explicitly deny the two reviewed dependency scripts. Unknown scripts still fail.
+strictDepBuilds: true
+allowBuilds:
+  '@firebase/util@1.15.3': false
+  'protobufjs@7.6.6': false

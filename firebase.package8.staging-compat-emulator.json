@@ -1,0 +1,11 @@
+{
+  "firestore": { "rules": "firestore.staging.rules" },
+  "storage": { "rules": "storage.staging.rules" },
+  "emulators": {
+    "firestore": { "host": "127.0.0.1", "port": 8090 },
+    "storage": { "host": "127.0.0.1", "port": 9200 },
+    "hub": { "host": "127.0.0.1", "port": 4410 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  }
+}

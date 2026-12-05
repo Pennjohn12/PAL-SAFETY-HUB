@@ -1,20 +1,36 @@
-const admin = require('firebase-admin');
+const admin = require('./firebase-admin-compat');
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { housekeepingPromptGuidance } = require('./approved-safety-guidance');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const { Resend } = require('resend');
+const { createEmailUsageAccounting } = require('./email-usage-accounting');
+const twilio = require('twilio');
 const crypto = require('crypto');
+const {classifySmsSendFailure} = require('./sms-send-outcome-policy');
 const QRCode = require('qrcode');
+const { selectCurrentCertifications, accepted: acceptedCertification, dateOnly: certificationDateOnly } = require('./employee-certification-renewal');
+const {
+  evaluateDailyAccessTransaction,
+  normalizeDailyAccessSubmission,
+  dailyAccessReceiptId
+} = require('./public-capability-policy');
+const {evaluateOfficeAuthority,normalizeUsPhone,renderSmsMessage}
+  = require('./sms-trusted-preparation-policy');
 
 admin.initializeApp();
 
 const db = admin.firestore();
+const emailUsageAccounting = createEmailUsageAccounting({
+  db, serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  makeError: (code, message) => new HttpsError(code, message)
+});
 const resendApiKey = defineSecret('RESEND_API_KEY');
 const openaiApiKey = defineSecret('OPENAI_API_KEY');
 const twilioAccountSid = defineSecret('TWILIO_ACCOUNT_SID');
 const twilioApiKeySid = defineSecret('TWILIO_API_KEY_SID');
 const twilioApiKeySecret = defineSecret('TWILIO_API_KEY_SECRET');
+const twilioAuthToken = defineSecret('TWILIO_AUTH_TOKEN');
 const TWILIO_FROM_NUMBER = '+15164004507';
 const TWILIO_STATUS_CALLBACK_URL = 'https://us-central1-pal-safety-hub.cloudfunctions.net/updateTextDeliveryStatus';
 
@@ -46,34 +62,43 @@ async function getUserProfile(uid) {
   return snap.exists ? snap.data() || {} : {};
 }
 
-async function assertOfficeAccess(auth) {
-  if (!auth?.uid) {
-    throw new HttpsError('unauthenticated', 'Sign in before sending email.');
+function profileDisabled(profile = {}) {
+  const role = String(profile.role || '').trim().toLowerCase();
+  const accessLevel = String(profile.accessLevel || '').trim().toLowerCase();
+  return (Object.hasOwn(profile, 'disabled') && profile.disabled !== false)
+    || role === 'disabled' || accessLevel === 'disabled'
+    || (Object.hasOwn(profile, 'status') && profile.status !== 'active')
+    || (Object.hasOwn(profile, 'accountState') && profile.accountState !== 'active');
+}
+
+function requireActiveProfile(profile = {}) {
+  if (profileDisabled(profile)) {
+    throw new HttpsError('permission-denied', 'This PAL account is disabled. Contact a PAL administrator.');
   }
-  const email = cleanEmail(auth.token?.email);
+  return profile;
+}
+
+async function requireVerifiedActiveProfile(auth, signInMessage = 'Sign in with a verified PAL account.') {
+  if (!auth?.uid) throw new HttpsError('unauthenticated', signInMessage);
+  if (auth.token?.email_verified !== true) {
+    throw new HttpsError('failed-precondition', 'Verify the account email before continuing.');
+  }
   const profile = await getUserProfile(auth.uid);
-  const role = String(profile.role || '').toLowerCase();
-  const accessLevel = String(profile.accessLevel || '').toLowerCase();
-  const adminAccess = BOOTSTRAP_ADMIN_EMAILS.has(email)
-    || profile.admin === true
-    || profile.isAdmin === true
-    || ['admin', 'administrator', 'owner'].includes(role)
-    || ['admin', 'owner'].includes(accessLevel);
-  const officeAccess = adminAccess
-    || ['office', 'project manager', 'project_manager'].includes(role)
-    || accessLevel === 'office';
-  if (!officeAccess) {
-    throw new HttpsError('permission-denied', 'Only office/admin can send app email.');
+  if (!profile || Object.keys(profile).length === 0) {
+    throw new HttpsError('permission-denied', 'This PAL account does not have an active access profile.');
   }
-  return { email, profile, adminAccess, officeAccess };
+  return requireActiveProfile(profile);
+}
+
+async function assertOfficeAccess(auth) {
+  const profile = await requireVerifiedActiveProfile(auth, 'Sign in before using PAL Office access.');
+  try { return {...evaluateOfficeAuthority({auth,profile,bootstrapAdminEmails:BOOTSTRAP_ADMIN_EMAILS}),profile}; }
+  catch { throw new HttpsError('permission-denied', 'Only office/admin can send app email.'); }
 }
 
 async function assertAiAccess(auth) {
-  if (!auth?.uid) {
-    throw new HttpsError('unauthenticated', 'Sign in before generating a safety draft.');
-  }
+  const profile = await requireVerifiedActiveProfile(auth, 'Sign in before generating a safety draft.');
   const email = cleanEmail(auth.token?.email);
-  const profile = await getUserProfile(auth.uid);
   const role = String(profile.role || '').trim().toLowerCase();
   const accessLevel = String(profile.accessLevel || '').trim().toLowerCase();
   const permitted = BOOTSTRAP_ADMIN_EMAILS.has(email)
@@ -127,7 +152,7 @@ async function getIntegrationHealthData() {
   return {
     usageId,
     services: [
-      service('email', usage.emailSent, settings.emailMonthlyLimit || usage.emailMonthlyLimit, 3000, 80),
+      service('email', Number(usage.emailSent || 0) + Number(usage.emailReserved || 0), settings.emailMonthlyLimit || usage.emailMonthlyLimit, 3000, 80),
       service('sms', usage.smsSent, settings.smsMonthlyLimit || usage.smsMonthlyLimit, 1000, 75),
       service('ai', usage.aiGenerations, settings.aiMonthlyLimit || usage.aiMonthlyLimit, 500, 75)
     ],
@@ -141,11 +166,10 @@ async function getIntegrationHealthData() {
     }),
     recentSms: smsSnap.docs.map(doc => {
       const row = doc.data() || {};
-      const digits = String(row.to || '').replace(/\D/g, '');
       return {
         id: doc.id,
         feature: cleanText(row.feature, 80),
-        destinationLast4: digits.slice(-4),
+        destinationLast4: cleanText(row.destinationLast4, 4),
         status: cleanText(row.status, 40),
         errorCode: cleanText(row.errorCode, 30),
         sentAt: row.sentAt?.toDate ? row.sentAt.toDate().toISOString() : ''
@@ -242,35 +266,6 @@ async function releaseAiGeneration(usageId) {
   });
 }
 
-async function getEmailLimit() {
-  const snap = await db.collection('integrationSettings').doc('pal').get();
-  const data = snap.exists ? snap.data() || {} : {};
-  const limit = Number(data.emailMonthlyLimit || 3000);
-  return Number.isFinite(limit) && limit > 0 ? limit : 3000;
-}
-
-async function checkEmailUsage(count) {
-  const usageId = currentUsageId();
-  const usageRef = db.collection('usage').doc(usageId);
-  const monthlyLimit = await getEmailLimit();
-  const snap = await usageRef.get();
-  const data = snap.exists ? snap.data() || {} : {};
-  const used = Number(data.emailSent || 0);
-  if (used + count > monthlyLimit) {
-    throw new HttpsError('resource-exhausted', 'Monthly email limit reached.');
-  }
-  return { usageId, monthlyLimit };
-}
-
-async function recordEmailUsage(usageId, count, monthlyLimit) {
-  await db.collection('usage').doc(usageId).set({
-    month: usageId,
-    emailSent: admin.firestore.FieldValue.increment(count),
-    emailMonthlyLimit: monthlyLimit,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp()
-  }, { merge: true });
-}
-
 async function logEmailEvent(payload) {
   await db.collection('auditLogs').add({
     action: 'email.sent',
@@ -284,31 +279,6 @@ async function logEmailEvent(payload) {
     providerId: payload.providerId || '',
     usageId: payload.usageId || ''
   });
-}
-
-function normalizeUsPhone(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  const normalized = digits.length === 10 ? `+1${digits}` : (digits.length === 11 && digits.startsWith('1') ? `+${digits}` : '');
-  if (!/^\+1[2-9]\d{9}$/.test(normalized)) {
-    throw new HttpsError('invalid-argument', 'Enter a valid 10-digit U.S. mobile number.');
-  }
-  return normalized;
-}
-
-function validateIntakeUrl(value) {
-  try {
-    const url = new URL(String(value || ''));
-    const allowedHosts = new Set([
-      'jobsiteresources.com', 'www.jobsiteresources.com', 'pal.jobsiteresources.com',
-      'pal-safety-hub.web.app', 'pal-safety-hub.firebaseapp.com', 'pennjohn12.github.io'
-    ]);
-    if (url.protocol !== 'https:' || !allowedHosts.has(url.hostname.toLowerCase()) || !url.searchParams.get('intake')) {
-      throw new Error('Invalid intake URL');
-    }
-    return url.toString().slice(0, 600);
-  } catch (_) {
-    throw new HttpsError('invalid-argument', 'The intake link is invalid. Save the request again and retry.');
-  }
 }
 
 async function reserveSmsMessage() {
@@ -356,9 +326,9 @@ function buildScheduledCertWatch(employees, reportDate) {
   const warnings = [];
   employees.filter(employee => !isArchivedRecord(employee)).forEach(employee => {
     const certifications = Array.isArray(employee.certifications) ? employee.certifications : [];
-    certifications.filter(cert => !isArchivedRecord(cert)).forEach(cert => {
+    selectCurrentCertifications(certifications, reportDate).forEach(cert => {
       const expirationDate = cleanText(cert.expirationDate, 20);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(expirationDate)) return;
+      if (!certificationDateOnly(expirationDate)) return;
       const days = Math.round((Date.parse(`${expirationDate}T00:00:00Z`) - reportTime) / 86400000);
       if (days > 30) return;
       warnings.push({
@@ -412,38 +382,30 @@ exports.sendAppEmail = onCall({
     throw new HttpsError('invalid-argument', 'Email body is required.');
   }
 
-  const { usageId, monthlyLimit } = await checkEmailUsage(recipients.length);
   const resend = new Resend(resendApiKey.value());
   const from = process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>';
   const replyTo = process.env.RESEND_REPLY_TO || access.email || undefined;
 
-  let result;
+  let result, usageId;
   try {
-    result = await resend.emails.send({
-      from,
-      to: recipients,
-      subject,
-      html: html || undefined,
-      text: text || undefined,
-      replyTo
-    });
+    ({ result, usageId } = await emailUsageAccounting.send({
+      usageId: currentUsageId(), recipientCount: recipients.length,
+      dispatch: () => resend.emails.send({
+        from,
+        to: recipients,
+        subject,
+        html: html || undefined,
+        text: text || undefined,
+        replyTo
+      })
+    }));
   } catch (error) {
     await recordIntegrationFailure({
       service: 'email', feature, code: error?.code, message: error?.message,
       actorUid: request.auth.uid, actorEmail: access.email
     }).catch(logError => console.error('Email failure logging failed', logError));
-    throw new HttpsError('internal', 'The email provider could not be reached. Try again shortly.');
+    throw error;
   }
-
-  if (result.error) {
-    await recordIntegrationFailure({
-      service: 'email', feature, code: result.error.name, message: result.error.message,
-      actorUid: request.auth.uid, actorEmail: access.email
-    }).catch(logError => console.error('Email failure logging failed', logError));
-    throw new HttpsError('internal', result.error.message || 'Email provider failed.');
-  }
-
-  await recordEmailUsage(usageId, recipients.length, monthlyLimit);
 
   await db.collection('integrationEmailLogs').add({
     provider: 'resend',
@@ -503,22 +465,25 @@ exports.sendAppText = onCall({
     throw new HttpsError('invalid-argument', 'This text-message type is not supported.');
   }
 
-  const to = normalizeUsPhone(request.data?.to);
-  const intakeUrl = validateIntakeUrl(request.data?.intakeUrl);
-  const employeeName = cleanText(request.data?.employeeName, 80);
-  const projectName = cleanText(request.data?.projectName, 100) || 'your PAL jobsite';
-  const greeting = employeeName ? `${employeeName}, please` : 'Please';
-  const body = feature === 'orientation-only'
-    ? `PAL Environmental Services: Your required safety orientation is ready. Open your secure PAL link: ${intakeUrl} Reply STOP to opt out.`
-    : `PAL Environmental Services: ${greeting} complete your pre-site intake for ${projectName}: ${intakeUrl} Reply STOP to opt out.`;
+  let to, rendered;
+  try { to = normalizeUsPhone(request.data?.to); }
+  catch { throw new HttpsError('invalid-argument', 'Enter a valid 10-digit U.S. mobile number.'); }
+  try { rendered = renderSmsMessage({feature,intakeUrl:request.data?.intakeUrl,
+    employeeName:request.data?.employeeName,projectName:request.data?.projectName}); }
+  catch { throw new HttpsError('invalid-argument', 'The intake link is invalid. Save the request again and retry.'); }
+  const {intakeUrl,employeeName,projectName,messageBody:body} = rendered;
   const usage = await reserveSmsMessage();
   const smsLogRef = db.collection('integrationSmsLogs').doc();
   const callbackToken = crypto.randomBytes(32).toString('hex');
   const callbackTokenHash = crypto.createHash('sha256').update(callbackToken).digest('hex');
+  let providerDispatchStarted = false;
+  let definitiveProviderRejection = false;
+  let acceptedProviderResponse = null;
 
   try {
     await smsLogRef.set({
-      provider: 'twilio', providerId: '', feature, to,
+      provider: 'twilio', providerId: '', providerAccountSid: twilioAccountSid.value(), feature,
+      destinationLast4: to.slice(-4),
       intakeId: cleanText(request.data?.intakeId, 160), projectName,
       sentByUid: request.auth.uid, sentByEmail: access.email,
       usageId: usage.usageId, status: 'submitting', callbackTokenHash,
@@ -533,6 +498,7 @@ exports.sendAppText = onCall({
       StatusCallback: statusCallback.toString()
     });
     const credentials = Buffer.from(`${twilioApiKeySid.value()}:${twilioApiKeySecret.value()}`).toString('base64');
+    providerDispatchStarted = true;
     const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid.value()}/Messages.json`, {
       method: 'POST',
       headers: {
@@ -541,9 +507,9 @@ exports.sendAppText = onCall({
       },
       body: form.toString()
     });
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      console.error('Twilio send failed', response.status, result?.code, result?.message);
+      definitiveProviderRejection = true;
       const approvalPending = [30034, 30044, 21610].includes(Number(result?.code));
       throw new HttpsError(
         approvalPending ? 'failed-precondition' : 'internal',
@@ -552,39 +518,102 @@ exports.sendAppText = onCall({
           : 'The text could not be delivered. Check the phone number and try again.'
       );
     }
+    if (typeof result?.sid !== 'string' || !/^SM[0-9a-f]{32}$/i.test(result.sid)) {
+      throw new HttpsError('unavailable', 'Twilio may have accepted the text, but we could not confirm it. Check the SMS log before retrying.');
+    }
+    const allowedProviderStatuses = new Set(['accepted', 'scheduled', 'queued', 'sending', 'sent']);
+    const providerStatus = allowedProviderStatuses.has(String(result.status || '').toLowerCase())
+      ? String(result.status).toLowerCase() : 'queued';
+    acceptedProviderResponse = {sid: result.sid, status: providerStatus};
 
     await db.runTransaction(async transaction => {
       const currentSnap = await transaction.get(smsLogRef);
       const currentStatus = String(currentSnap.data()?.status || '');
       const terminal = ['delivered', 'undelivered', 'failed'].includes(currentStatus);
       transaction.set(smsLogRef, {
-        providerId: result.sid || '',
-        ...(terminal ? {} : { status: result.status || 'queued' }),
+        providerId: acceptedProviderResponse.sid,
+        ...(terminal ? {} : { status: acceptedProviderResponse.status }),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
     });
     await db.collection('auditLogs').add({
       action: 'text.sent', createdAt: admin.firestore.FieldValue.serverTimestamp(),
       actorUid: request.auth.uid, actorEmail: access.email, feature,
-      recipientCount: 1, provider: 'twilio', providerId: result.sid || '',
+      recipientCount: 1, provider: 'twilio', providerId: acceptedProviderResponse.sid,
       usageId: usage.usageId
     });
     return {
-      ok: true, providerId: result.sid || '', status: result.status || 'queued',
+      ok: true, providerId: acceptedProviderResponse.sid, status: acceptedProviderResponse.status,
       logId: smsLogRef.id, usageId: usage.usageId
     };
   } catch (error) {
+    const outcome = classifySmsSendFailure({
+      dispatchStarted: providerDispatchStarted,
+      definitiveProviderRejection,
+      acceptedProviderResponse: Boolean(acceptedProviderResponse)
+    });
+    if (outcome === 'accepted') {
+      const accepted = acceptedProviderResponse;
+      await db.runTransaction(async transaction => {
+        const currentSnap = await transaction.get(smsLogRef);
+        const currentStatus = String(currentSnap.data()?.status || '');
+        const terminal = ['delivered', 'undelivered', 'failed'].includes(currentStatus);
+        transaction.set(smsLogRef, {
+          providerId: accepted.sid,
+          ...(terminal ? {} : {status: accepted.status}),
+          postAcceptancePersistenceWarning: true,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, {merge: true});
+      }).catch(() => null);
+      console.error('SMS accepted; post-acceptance recording needs review', {
+        code: 'POST_ACCEPTANCE_PERSISTENCE', logId: smsLogRef.id
+      });
+      return {
+        ok: true, providerId: accepted.sid, status: accepted.status,
+        logId: smsLogRef.id, usageId: usage.usageId, deliveryConfirmationPending: true
+      };
+    }
+    if (outcome === 'ambiguous') {
+      const callbackEvidence = await db.runTransaction(async transaction => {
+        const currentSnap = await transaction.get(smsLogRef);
+        const currentData = currentSnap.data() || {};
+        const currentStatus = String(currentData.status || '');
+        const providerId = cleanText(currentData.providerId, 80);
+        const observed = Boolean(providerId) || currentStatus !== 'submitting';
+        const terminal = ['delivered', 'undelivered', 'failed'].includes(currentStatus);
+        transaction.set(smsLogRef, {
+          ...(observed ? {} : {status: 'unknown', outcomeUnknown: true,
+            failureMessage: 'Provider acceptance could not be confirmed. Check delivery status before retrying.'}),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, {merge: true});
+        return {observed, providerId, status: currentStatus, terminal};
+      }).catch(() => ({observed: false, providerId: '', status: '', terminal: false}));
+      if (callbackEvidence.observed) {
+        return {
+          ok: true, providerId: callbackEvidence.providerId,
+          status: callbackEvidence.status, logId: smsLogRef.id,
+          usageId: usage.usageId, deliveryConfirmationPending: !callbackEvidence.terminal
+        };
+      }
+      console.error('SMS provider outcome is unknown; do not retry automatically', {
+        code: 'OUTCOME_UNKNOWN', logId: smsLogRef.id
+      });
+      throw new HttpsError('unavailable', 'We could not confirm whether Twilio accepted the text. Check the SMS log before retrying.');
+    }
+
+    // Only errors before dispatch or an explicit non-2xx provider rejection
+    // may be marked failed and refunded.
     await smsLogRef.set({
-      status: 'failed', failureMessage: cleanText(error?.message, 300),
+      status: 'failed', failureMessage: 'Text send was rejected before provider acceptance.',
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: true }).catch(logError => console.error('SMS log update failed', logError));
-    await releaseSmsMessage(usage.usageId).catch(refundError => console.error('SMS usage refund failed', refundError));
+    }, { merge: true }).catch(() => console.error('SMS failure status could not be saved', {logId: smsLogRef.id}));
+    await releaseSmsMessage(usage.usageId).catch(() => console.error('SMS usage refund failed', {usageId: usage.usageId}));
     await recordIntegrationFailure({
-      service: 'sms', feature, code: error?.code, message: error?.message,
+      service: 'sms', feature, code: error?.code || 'SMS_SEND_REJECTED', message: 'SMS provider rejected the request or dispatch did not begin.',
       actorUid: request.auth.uid, actorEmail: access.email
-    }).catch(logError => console.error('SMS failure logging failed', logError));
+    }).catch(() => console.error('SMS failure reporting could not be saved', {logId: smsLogRef.id}));
     if (error instanceof HttpsError) throw error;
-    console.error('Text send failed', error);
+    console.error('Text send failed before acceptance was confirmed', {code: error?.code || 'SMS_SEND_FAILED'});
     throw new HttpsError('internal', 'The text could not be sent. Try again shortly.');
   }
 });
@@ -599,7 +628,7 @@ exports.getMyEmployeeCenter = onCall({
   if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to open My PAL.');
   const uid = request.auth.uid;
   const email = cleanEmail(request.auth.token?.email);
-  const profile = await getUserProfile(uid);
+  const profile = await requireVerifiedActiveProfile(request.auth, 'Sign in to open My PAL.');
   let employee = null;
   const employeeQueries = [];
   if (email) employeeQueries.push(db.collection('employees').where('email', '==', email).limit(1).get());
@@ -669,7 +698,11 @@ exports.getMyEmployeeCenter = onCall({
       };
     }
   }
-  const certifications = Array.isArray(employee?.certifications) ? employee.certifications : [];
+  // This legacy read route uses email matching, not strict linked-owner proof.
+  // Keep all new renewal metadata out until the owner-bound read adapter exists.
+  const certifications = (Array.isArray(employee?.certifications) ? employee.certifications : [])
+    .filter(cert => cert && cert.renewalVersion === undefined && cert.submissionId === undefined);
+  const currentCertifications = new Set(selectCurrentCertifications(certifications, localDateInTimeZone()));
   return {
     ok: true,
     profile: {
@@ -679,10 +712,16 @@ exports.getMyEmployeeCenter = onCall({
       unionLocal: cleanText(employee?.unionLocal || employee?.local || profile.unionLocal, 80),
       sinceYear: cleanText(employee?.sinceYear || profile.sinceYear, 12), employeeId: employee?.id || ''
     },
-    certifications: certifications.slice(0, 50).map(cert => ({
+    // No employee renewal transport is advertised until its protected grant,
+    // scanner and transactional review integration is qualified.
+    certificationUpload: { available: false, reason: 'Secure employee certificate uploads are not available yet. Contact PAL Office.' },
+    certificationHistoryTruncated: certifications.length > 50,
+    certifications: [...currentCertifications, ...certifications.filter(cert => !currentCertifications.has(cert))].slice(0, 50).map(cert => ({
+      current: currentCertifications.has(cert),
+      reviewStatus: cert.reviewStatus || (acceptedCertification(cert) ? 'approved' : 'unavailable'),
       title: cleanText(cert.title || cert.type || cert.name || 'Certification', 120),
       expirationDate: cleanText(cert.expirationDate || cert.expires || '', 40),
-      fileName: cleanText(cert.fileName || cert.name || '', 160), url: cleanText(cert.url || '', 700)
+      fileName: cleanText(cert.fileName || cert.name || '', 160), url: acceptedCertification(cert) ? cleanText(cert.url || '', 700) : ''
     })),
     projects: projects.map(project => ({ id: project.id, name: cleanText(project.name, 120), jobNumber: cleanText(project.jobNumber, 50), location: cleanText(project.location, 160) })),
     history: history.slice(0, 30),
@@ -698,6 +737,7 @@ exports.submitEmployeeFieldForm = onCall({
   memory: '256MiB'
 }, async request => {
   if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in before submitting a PAL form.');
+  const profile = await requireVerifiedActiveProfile(request.auth, 'Sign in before submitting a PAL form.');
   const allowedForms = new Set(['harness-checklist','scissor-lift-inspection','scaffold-checklist','incident-report','decon-setup-checklist','ppe-inspection-checklist','respirator-checklist','demolition-safety-checklist']);
   const formKey = cleanText(request.data?.formKey, 100);
   if (!allowedForms.has(formKey)) throw new HttpsError('invalid-argument', 'This form is not available for employee submission.');
@@ -730,7 +770,6 @@ exports.submitEmployeeFieldForm = onCall({
   }
   if (!projectDoc) throw new HttpsError('not-found', 'No PAL project matched that project name or job number.');
   const project = projectDoc.data() || {};
-  const profile = await getUserProfile(request.auth.uid);
   const title = cleanText(request.data?.formTitle, 160) || 'PAL Safety Document';
   const submission = {
     formTitle: title, formKey, sourcePageId: formKey,
@@ -746,6 +785,7 @@ exports.submitEmployeeFieldForm = onCall({
 exports.updateTextDeliveryStatus = onRequest({
   region: 'us-central1',
   invoker: 'public',
+  secrets: [twilioAccountSid, twilioAuthToken],
   timeoutSeconds: 15,
   memory: '256MiB'
 }, async (request, response) => {
@@ -753,34 +793,33 @@ exports.updateTextDeliveryStatus = onRequest({
     response.status(405).send('Method not allowed');
     return;
   }
-  const logId = cleanText(request.query?.logId, 160);
-  const token = cleanText(request.query?.token, 160);
-  if (!logId || !token) {
+  const {parseCallbackInput, tokenMatches} = require('./sms-delivery-callback-policy');
+  const callback = parseCallbackInput({
+    query: request.query,
+    body: request.body,
+    signature: request.get('X-Twilio-Signature'),
+    expectedAccountSid: twilioAccountSid.value(),
+    callbackBaseUrl: TWILIO_STATUS_CALLBACK_URL
+  });
+  if (!callback || !twilio.validateRequest(
+    twilioAuthToken.value(), callback.signature, callback.url, callback.params
+  )) {
     response.status(403).send('Invalid callback');
     return;
   }
+  const {logId, token, status, errorCode, messageSid: providerId} = callback;
   const logRef = db.collection('integrationSmsLogs').doc(logId);
   const snap = await logRef.get();
-  const expectedHash = String(snap.data()?.callbackTokenHash || '');
-  const actualHash = crypto.createHash('sha256').update(token).digest('hex');
-  if (!snap.exists || !expectedHash || expectedHash.length !== actualHash.length
-      || !crypto.timingSafeEqual(Buffer.from(expectedHash), Buffer.from(actualHash))) {
+  if (!snap.exists || snap.data()?.providerAccountSid !== callback.accountSid
+      || !tokenMatches(snap.data()?.callbackTokenHash, token)) {
     response.status(403).send('Invalid callback');
     return;
   }
-  const allowedStatuses = new Set(['queued', 'accepted', 'sending', 'sent', 'delivered', 'undelivered', 'failed']);
-  const status = cleanText(request.body?.MessageStatus || request.body?.SmsStatus, 40).toLowerCase();
-  if (!allowedStatuses.has(status)) {
-    response.status(400).send('Invalid status');
-    return;
-  }
-  const providerId = cleanText(request.body?.MessageSid, 80);
   const savedProviderId = cleanText(snap.data()?.providerId, 80);
-  if (savedProviderId && providerId && savedProviderId !== providerId) {
+  if (savedProviderId && savedProviderId !== providerId) {
     response.status(403).send('Message mismatch');
     return;
   }
-  const errorCode = cleanText(request.body?.ErrorCode, 30);
   await db.runTransaction(async transaction => {
     const currentSnap = await transaction.get(logRef);
     const currentStatus = String(currentSnap.data()?.status || '');
@@ -933,16 +972,16 @@ exports.sendWeeklyCertWatch = onSchedule({
   try {
     const employeeSnap = await db.collection('employees').get();
     const report = buildScheduledCertWatch(employeeSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })), localDate);
-    const { usageId, monthlyLimit } = await checkEmailUsage(recipients.length);
     const resend = new Resend(resendApiKey.value());
-    const result = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
-      to: recipients,
-      subject: 'PAL Certification Watch - Expired and 30-Day Certs',
-      text: report.text
+    const { result, usageId } = await emailUsageAccounting.send({
+      usageId: currentUsageId(), recipientCount: recipients.length,
+      dispatch: () => resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
+        to: recipients,
+        subject: 'PAL Certification Watch - Expired and 30-Day Certs',
+        text: report.text
+      })
     });
-    if (result.error) throw new Error(result.error.message || 'Email provider failed.');
-    await recordEmailUsage(usageId, recipients.length, monthlyLimit);
     await db.collection('integrationEmailLogs').add({
       provider: 'resend', providerId: result.data?.id || '', feature: 'certification-watch-weekly',
       to: recipients, subject: 'PAL Certification Watch - Expired and 30-Day Certs',
@@ -1023,16 +1062,16 @@ exports.monitorIntegrationHealth = onSchedule({
   lines.push('', 'Open the admin Integrations tab for current usage and failure history. No provider pricing or credentials are included in this alert.');
 
   try {
-    const { usageId, monthlyLimit } = await checkEmailUsage(recipients.length);
     const resend = new Resend(resendApiKey.value());
-    const result = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
-      to: recipients,
-      subject: 'PAL Safety Hub - Integration Usage or Failure Alert',
-      text: lines.join('\n')
+    const { result, usageId } = await emailUsageAccounting.send({
+      usageId: currentUsageId(), recipientCount: recipients.length,
+      dispatch: () => resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || 'PAL Safety Hub <notifications@jobsiteresources.com>',
+        to: recipients,
+        subject: 'PAL Safety Hub - Integration Usage or Failure Alert',
+        text: lines.join('\n')
+      })
     });
-    if (result.error) throw new Error(result.error.message || 'Email provider failed.');
-    await recordEmailUsage(usageId, recipients.length, monthlyLimit);
     await db.collection('integrationEmailLogs').add({
       provider: 'resend', providerId: result.data?.id || '', feature: 'integration-health-alert',
       to: recipients, subject: 'PAL Safety Hub - Integration Usage or Failure Alert',
@@ -1062,6 +1101,7 @@ function validWorkDate(value) {
 }
 
 function staffRole(profile = {}, email = '') {
+  if (profileDisabled(profile)) return false;
   const role = String(profile.role || '').trim().toLowerCase();
   const accessLevel = String(profile.accessLevel || '').trim().toLowerCase();
   return BOOTSTRAP_ADMIN_EMAILS.has(cleanEmail(email))
@@ -1072,6 +1112,7 @@ function staffRole(profile = {}, email = '') {
 }
 
 function officeRole(profile = {}, email = '') {
+  if (profileDisabled(profile)) return false;
   const role = String(profile.role || '').trim().toLowerCase();
   const accessLevel = String(profile.accessLevel || '').trim().toLowerCase();
   return BOOTSTRAP_ADMIN_EMAILS.has(cleanEmail(email))
@@ -1085,7 +1126,8 @@ async function assertDailyAccessProject(auth, projectId) {
   if (!auth?.uid) throw new HttpsError('unauthenticated', 'Sign in before managing daily crew access.');
   const cleanProjectId = cleanText(projectId, 160);
   if (!cleanProjectId) throw new HttpsError('invalid-argument', 'Select a project.');
-  const [profile, projectSnap] = await Promise.all([getUserProfile(auth.uid), db.collection('projects').doc(cleanProjectId).get()]);
+  const profile = await requireVerifiedActiveProfile(auth, 'Sign in before managing daily crew access.');
+  const projectSnap = await db.collection('projects').doc(cleanProjectId).get();
   if (!projectSnap.exists) throw new HttpsError('not-found', 'The selected project was not found.');
   const email = cleanEmail(auth.token?.email);
   if (!staffRole(profile, email)) throw new HttpsError('permission-denied', 'This account cannot manage daily crew access.');
@@ -1189,10 +1231,6 @@ function cleanTime(value) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? text : '';
 }
 
-function confirmedKeys(value) {
-  return [...new Set((Array.isArray(value) ? value : []).map(item => cleanText(item, 40)).filter(Boolean))];
-}
-
 function hoursBetween(timeIn, timeOut) {
   const [inH,inM] = timeIn.split(':').map(Number);
   const [outH,outM] = timeOut.split(':').map(Number);
@@ -1204,28 +1242,33 @@ function hoursBetween(timeIn, timeOut) {
 }
 
 exports.submitDailyAccess = onCall({ region:'us-central1', cors:true, timeoutSeconds:60, memory:'256MiB' }, async request => {
-  const token = cleanText(request.data?.token, 120);
-  const employeeName = cleanText(request.data?.employeeName, 120);
-  const timeIn = cleanTime(request.data?.timeIn);
-  const unionLocal = cleanText(request.data?.unionLocal, 80);
-  const last4Ssn = String(request.data?.last4Ssn || '').trim();
-  const signature = cleanText(request.data?.signature, 120);
-  const confirmedFormKeys = confirmedKeys(request.data?.confirmedFormKeys);
-  if (!token || !employeeName || !timeIn || !unionLocal || !/^\d{4}$/.test(last4Ssn) || !signature) throw new HttpsError('invalid-argument', 'Complete every employee check-in field.');
+  const submission = normalizeDailyAccessSubmission(request.data);
+  if (!submission) throw new HttpsError('invalid-argument', 'Complete every employee check-in field.');
+  const { token, employeeName, timeIn, unionLocal, last4Ssn, signature, confirmedFormKeys } = submission;
   const sessionRef = db.collection('dailyAccessSessions').doc(token);
-  const confirmation = crypto.createHash('sha256').update(`${token}|${employeeName.toLowerCase()}|${last4Ssn}`).digest('hex').slice(0, 16);
+  const confirmation = dailyAccessReceiptId(token,submission.requestSecret);
   const submissionRef = sessionRef.collection('submissions').doc(confirmation);
 
   await db.runTransaction(async transaction => {
-    const sessionSnap = await transaction.get(sessionRef);
-    if (!sessionSnap.exists) throw new HttpsError('not-found', 'This crew access link is not available.');
-    const session = sessionSnap.data() || {};
-    if (session.status !== 'Active') throw new HttpsError('failed-precondition', 'This crew access link has been closed.');
-    if (!session.expiresAt?.toDate || session.expiresAt.toDate().getTime() < Date.now()) throw new HttpsError('deadline-exceeded', 'This crew access link has expired.');
-    const requiredKeys = (Array.isArray(session.forms) ? session.forms : []).map(form => form.key);
-    if (requiredKeys.some(key => !confirmedFormKeys.includes(key))) throw new HttpsError('failed-precondition', 'Review and confirm every document before submitting.');
-    const existing = await transaction.get(submissionRef);
-    if (existing.exists) return;
+    const gate = await evaluateDailyAccessTransaction({
+      transaction, sessionRef, submissionRef, submission, nowMs: Date.now()
+    });
+    if (gate.outcome === 'missing') throw new HttpsError('not-found', 'This crew access link is not available.');
+    if (gate.outcome === 'closed') throw new HttpsError('failed-precondition', 'This crew access link has been closed.');
+    if (gate.outcome === 'expired') throw new HttpsError('deadline-exceeded', 'This crew access link has expired.');
+    if (gate.outcome === 'confirmations') throw new HttpsError('failed-precondition', 'Review and confirm every document before submitting.');
+    if (gate.outcome === 'replay') return;
+    if (gate.outcome === 'conflict') {
+      throw new HttpsError('already-exists', 'This check-in request cannot be reused with different information. Ask your foreman for help.');
+    }
+    if (gate.outcome === 'invalid') {
+      throw new HttpsError('failed-precondition', 'This crew access link cannot accept submissions.');
+    }
+    if (gate.outcome === 'full') {
+      throw new HttpsError('resource-exhausted', 'This crew access link reached its submission limit. Ask your foreman for help.');
+    }
+    if (gate.outcome !== 'create') throw new HttpsError('failed-precondition', 'This crew access link cannot accept submissions.');
+    const session = gate.session;
 
     const formDocs = [];
     for (const form of session.forms || []) {
@@ -1330,6 +1373,8 @@ const PUBLIC_INTAKE_CERT_LABELS = new Set(['OSHA 30 / OSHA 10', 'SST Card', 'Sca
 const PUBLIC_INTAKE_PAYROLL_LABELS = new Set(['Driver License / Photo ID', 'Union Book / Union Card', 'Social Security Card', 'W-4 / Payroll Form', 'Additional Payroll / ID Document']);
 
 exports.finalizePublicIntakeUpload = onCall({ region:'us-central1', cors:true, timeoutSeconds:60, memory:'256MiB' }, async request => {
+  throw new HttpsError('failed-precondition', 'This legacy upload route is disabled. Use the current secure intake upload flow.');
+  /* istanbul ignore next -- retained temporarily for rollback review; unreachable by design. */
   const intakeId = cleanText(request.data?.intakeId, 180);
   const folder = cleanText(request.data?.folder, 40);
   const path = cleanText(request.data?.path, 900);

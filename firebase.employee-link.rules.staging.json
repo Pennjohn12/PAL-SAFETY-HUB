@@ -1,0 +1,4 @@
+{
+  "firestore": { "rules": "firestore.employee-link.staging.rules" },
+  "storage": { "rules": "storage.employee-link.staging.rules" }
+}

@@ -18,8 +18,19 @@ service cloud.firestore {
         : {};
     }
 
+    function activeProfile() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (!('disabled' in profile()) || profile().disabled == false)
+        && profile().role != 'disabled'
+        && profile().accessLevel != 'disabled'
+        && (!('status' in profile()) || profile().status == 'active')
+        && (!('accountState' in profile()) || profile().accountState == 'active');
+    }
+
     function isBootstrapAdmin() {
-      return userEmail() in [
+      return signedIn() && request.auth.token.email_verified == true && userEmail() in [
         'jvpanettiere@gmail.com',
         'jvpanettiere@outlook.com',
         'adilorenzo@palcorp.com',
@@ -29,8 +40,8 @@ service cloud.firestore {
       ];
     }
 
-    function isAdmin() {
-      return signedIn() && (
+    function hasAdminAuthority() {
+      return (
         isBootstrapAdmin() ||
         profile().admin == true ||
         profile().isAdmin == true ||
@@ -39,35 +50,52 @@ service cloud.firestore {
       );
     }
 
-    function isOffice() {
-      return signedIn() && (
-        isAdmin() ||
+    function isAdmin() {
+      return activeProfile() && hasAdminAuthority();
+    }
+
+    function hasOfficeAuthority() {
+      return (
+        hasAdminAuthority() ||
         profile().role in ['office', 'project manager', 'project_manager'] ||
         profile().accessLevel == 'office'
       );
     }
 
+    function isOffice() {
+      return activeProfile() && hasOfficeAuthority();
+    }
+
     function isStaff() {
-      return signedIn() && (
+      return activeProfile() && (
         isOffice() ||
         profile().role in ['foreman', 'supervisor'] ||
         profile().accessLevel in ['foreman', 'supervisor']
       );
     }
 
-    function isProjectMember(project) {
-      return signedIn() && (
-        isOffice() ||
-        project.createdBy == request.auth.uid ||
+    function hasDirectProjectMembership(project) {
+      return project.createdBy == request.auth.uid ||
         (project.memberUids is list && request.auth.uid in project.memberUids) ||
         (project.memberEmails is list && userEmail() in project.memberEmails) ||
         (project.foremanUids is list && request.auth.uid in project.foremanUids) ||
-        (project.foremanEmails is list && userEmail() in project.foremanEmails)
-      );
+        (project.foremanEmails is list && userEmail() in project.foremanEmails);
+    }
+
+    function isProjectMember(project) {
+      return activeProfile() && (hasOfficeAuthority() || hasDirectProjectMembership(project));
     }
 
     function isProjectMemberById(projectId) {
       return isProjectMember(get(/databases/$(database)/documents/projects/$(projectId)).data);
+    }
+
+    function requiredPublicText(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function optionalPublicText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
     }
 
     function emailGrant() {
@@ -78,6 +106,7 @@ service cloud.firestore {
 
     function hasEmailGrant() {
       return signedIn()
+        && request.auth.token.email_verified == true
         && exists(/databases/$(database)/documents/userAccessGrants/$(userEmail()))
         && emailGrant().email == userEmail();
     }
@@ -94,25 +123,28 @@ service cloud.firestore {
     function safeUserCreate(userId) {
       return signedIn()
         && userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'name', 'role', 'accessLevel', 'admin', 'isAdmin', 'disabled',
+          'registrationProvenance', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'email', 'name', 'role', 'accessLevel', 'admin', 'isAdmin', 'disabled', 'registrationProvenance'
+        ])
         && request.resource.data.uid == request.auth.uid
-        && (
-          !('admin' in request.resource.data) || request.resource.data.admin == false || isBootstrapAdmin() || grantAllowsRequestedUserRole()
-        )
-        && (
-          !('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false || isBootstrapAdmin() || grantAllowsRequestedUserRole()
-        )
-        && (
-          !('accessLevel' in request.resource.data) ||
-          request.resource.data.accessLevel in ['employee', 'foreman', 'supervisor'] ||
-          isBootstrapAdmin() ||
-          grantAllowsRequestedUserRole()
-        )
-        && (
-          !('role' in request.resource.data) ||
-          request.resource.data.role in ['employee', 'foreman', 'supervisor'] ||
-          isBootstrapAdmin() ||
-          grantAllowsRequestedUserRole()
-        );
+        && request.resource.data.email == userEmail()
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 3
+        && request.resource.data.email.size() <= 320
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.admin == false
+        && request.resource.data.isAdmin == false
+        && request.resource.data.accessLevel == 'employee'
+        && request.resource.data.role == 'employee'
+        && request.resource.data.disabled == false
+        && request.resource.data.registrationProvenance == 'self-service-v1'
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time);
     }
 
     function safeProjectCreate() {
@@ -123,55 +155,41 @@ service cloud.firestore {
         && request.auth.uid in request.resource.data.memberUids;
     }
 
-    function publicIntakeStatusUpdateAllowed() {
-      return (!('archived' in resource.data) || resource.data.archived != true)
-        && (!('status' in resource.data) || resource.data.status != 'Archived')
-        && (
-          !request.resource.data.diff(resource.data).changedKeys().hasAny(['status']) || (
-            (!('status' in resource.data) || resource.data.status in [
-              'Pending',
-              'Started',
-              'Missing Info',
-              'Ready for Review',
-              'Submitted'
-            ])
-            && request.resource.data.status in [
-              'Pending',
-              'Started',
-              'Ready for Review',
-              'Submitted'
-            ]
-          )
-        );
-    }
-
     match /users/{userId} {
-      allow read: if signedIn() && (isOffice() || userId == request.auth.uid || resource.data.uid == request.auth.uid);
+      allow read: if isOffice() || (activeProfile() && (userId == request.auth.uid || resource.data.uid == request.auth.uid));
       allow create: if safeUserCreate(userId);
-      allow update: if signedIn() && (
-        isAdmin() ||
-        (
-          userId == request.auth.uid &&
-          request.resource.data.diff(resource.data).changedKeys().hasOnly(['name', 'phone', 'updatedAt'])
-        )
-      );
+      allow update: if activeProfile()
+        && userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'updatedAt']);
       allow delete: if false;
     }
 
     match /userAccessGrants/{emailId} {
-      allow get: if signedIn() && (isAdmin() || emailId == userEmail());
+      allow get: if activeProfile() && (isAdmin() || emailId == userEmail());
       allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /accountAdminOperations/{operationId} {
+      allow read, write: if false;
+    }
+
+    match /accountAdminAudit/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /accountAdminRecoveryAudit/{eventId} {
+      allow read, write: if false;
     }
 
     match /projects/{projectId} {
       allow read: if isProjectMember(resource.data);
       allow create: if safeProjectCreate();
-      allow update: if signedIn() && (
-        isOffice() ||
+      allow update: if activeProfile() && (
+        hasOfficeAuthority() ||
         (
-          isProjectMember(resource.data) &&
-          request.resource.data.diff(resource.data).changedKeys().hasOnly([
+          hasDirectProjectMembership(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'documents',
             'photos',
             'extraTickets',
@@ -197,7 +215,7 @@ service cloud.firestore {
         allow create: if isProjectMemberById(projectId);
         allow update: if isOffice() || (
           isProjectMemberById(projectId) &&
-          request.resource.data.diff(resource.data).changedKeys().hasOnly([
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'documentData',
             'updatedAt',
             'updatedBy',
@@ -220,87 +238,36 @@ service cloud.firestore {
     }
 
     match /newHireIntakes/{intakeId} {
-      // Public intake links are unguessable IDs. Public users can only get/create/update a known packet.
-      // Listing all intakes is office-only.
-      allow get: if isOffice() || true;
+      // Package 4: public access is server-controlled through a separate expiring token.
+      // A document ID is never sufficient authority to read or change an intake packet.
+      allow get: if isOffice();
       allow list: if isOffice();
-      allow create: if isOffice() || (
-        (!('status' in request.resource.data) ||
-          request.resource.data.status in ['Pending', 'Started', 'Ready for Review', 'Submitted']) &&
-        request.resource.data.keys().hasOnly([
-          'name',
-          'phone',
-          'email',
-          'trade',
-          'projectId',
-          'projectName',
-          'foreman',
-          'required',
-          'notes',
-          'employeeNotes',
-          'status',
-          'createdAt',
-          'createdBy',
-          'createdByName',
-          'intakeLink',
-          'updatedAt',
-          'publicSubmittedAt',
-          'orientationForm',
-          'drugConsentForm',
-          'safetyAgreementForm',
-          'packetChecklist',
-          'packetSubmitted',
-          'packetSubmittedAt',
-          'employeeNotes',
-          'emergencyContactName',
-          'emergencyContactPhone',
-          'employeeSubmittedAt',
-          'source',
-          'w4Form',
-          'emergencyName',
-          'emergencyPhone',
-          'emergencyContactName',
-          'emergencyContactPhone',
-          'source',
-          'finalSubmittedAt'
-        ])
-      );
-      allow update: if isOffice() || (
-        publicIntakeStatusUpdateAllowed() &&
-        (!request.resource.data.diff(resource.data).changedKeys().hasAny(['createdAt']) ||
-          (!('createdAt' in resource.data) && request.resource.data.createdAt == request.time)) &&
-        request.resource.data.diff(resource.data).changedKeys().hasOnly([
-          'name',
-          'phone',
-          'email',
-          'trade',
-          'notes',
-          'employeeNotes',
-          'status',
-          'createdAt',
-          'updatedAt',
-          'publicSubmittedAt',
-          'orientationForm',
-          'drugConsentForm',
-          'safetyAgreementForm',
-          'packetChecklist',
-          'packetSubmitted',
-          'packetSubmittedAt',
-          'employeeNotes',
-          'emergencyContactName',
-          'emergencyContactPhone',
-          'employeeSubmittedAt',
-          'source',
-          'w4Form',
-          'emergencyName',
-          'emergencyPhone',
-          'emergencyContactName',
-          'emergencyContactPhone',
-          'source',
-          'finalSubmittedAt'
-        ])
-      );
+      allow create, update: if isOffice();
       allow delete: if false;
+    }
+
+    match /sensitiveIntakeVaults/{intakeId} {
+      allow read, write, delete: if false;
+    }
+
+    match /sensitiveVaultAuditEvents/{eventId} {
+      allow read, write, delete: if false;
+    }
+
+    match /sensitiveVaultAuditState/{stateId} {
+      allow read, write, delete: if false;
+    }
+
+    match /sensitiveDownloadApprovals/{approvalId} {
+      allow read, write, delete: if false;
+    }
+
+    match /sensitiveVaultNotifications/{notificationId} {
+      allow read, write, delete: if false;
+    }
+
+    match /sensitiveFalsePositiveReviews/{reviewId} {
+      allow read, write, delete: if false;
     }
 
     match /publicTicketSignatures/{signatureId} {
@@ -324,7 +291,6 @@ service cloud.firestore {
         && request.resource.data.status == 'Signed'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status',
-          'ticket',
           'contractorSignature',
           'contractorSignatureType',
           'contractorTypedSignature',
@@ -333,6 +299,13 @@ service cloud.firestore {
           'contractorSignedAt',
           'updatedAt'
         ])
+        && requiredPublicText(request.resource.data.contractorSignature, 200000)
+        && request.resource.data.contractorSignatureType in ['drawn', 'typed']
+        && optionalPublicText(request.resource.data.contractorTypedSignature, 120)
+        && requiredPublicText(request.resource.data.contractorSignedBy, 120)
+        && optionalPublicText(request.resource.data.contractorCompany, 160)
+        && requiredPublicText(request.resource.data.contractorSignedAt, 40)
+        && requiredPublicText(request.resource.data.updatedAt, 40)
       ) || (
         signedIn()
         && isProjectMemberById(resource.data.projectId)
@@ -361,8 +334,12 @@ service cloud.firestore {
         && request.time < resource.data.expiresAt
         && request.resource.data.status == 'Signed'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'safetyData', 'signedBy', 'typedSignature', 'signedAt', 'updatedAt'
+          'status', 'signedBy', 'typedSignature', 'signedAt', 'updatedAt'
         ])
+        && requiredPublicText(request.resource.data.signedBy, 120)
+        && requiredPublicText(request.resource.data.typedSignature, 120)
+        && requiredPublicText(request.resource.data.signedAt, 40)
+        && requiredPublicText(request.resource.data.updatedAt, 40)
       ) || (signedIn() && isProjectMemberById(resource.data.projectId));
       allow delete: if isAdmin();
     }
@@ -374,15 +351,15 @@ service cloud.firestore {
         && resource.data.expiresAt is timestamp
         && request.time < resource.data.expiresAt
       ) || (
-        signedIn()
+        activeProfile()
         && (isOffice() || resource.data.createdBy == request.auth.uid)
       );
-      allow list: if signedIn()
+      allow list: if activeProfile()
         && (isOffice() || resource.data.createdBy == request.auth.uid);
       allow create, update, delete: if false;
 
       match /submissions/{submissionId} {
-        allow read: if signedIn() && (
+        allow read: if activeProfile() && (
           isOffice()
           || get(/databases/$(database)/documents/dailyAccessSessions/$(sessionId)).data.createdBy == request.auth.uid
         );
@@ -426,9 +403,24 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Package 8 identity-link state is server-owned. Admin SDK access is
+    // constrained by the dedicated backend identity and reviewed code/IAM.
+    match /employeeIdentityLinks/{documentId} {
+      allow read, write: if false;
+    }
+    match /employeeIdentityClaims/{documentId} {
+      allow read, write: if false;
+    }
+    match /employeeIdentityOperations/{documentId} {
+      allow read, write: if false;
+    }
+    match /employeeIdentityAudit/{documentId} {
+      allow read, write: if false;
+    }
+
     match /auditLogs/{logId} {
       allow read: if isOffice();
-      allow create: if signedIn()
+      allow create: if activeProfile()
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.createdAt is timestamp
         && request.resource.data.action is string

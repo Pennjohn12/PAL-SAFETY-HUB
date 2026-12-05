@@ -1,0 +1,8 @@
+{
+  "functions": [{
+    "source": "functions-employee-link",
+    "codebase": "employee-link-v1",
+    "runtime": "nodejs22",
+    "ignore": ["node_modules", ".git", "firebase-debug.log", "firebase-debug.*.log"]
+  }]
+}

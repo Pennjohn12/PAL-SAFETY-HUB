@@ -1,3 +1,5 @@
+import { canUseLegacyFieldForm } from '../legacy-field-form-boundary.js';
+
 export const DEFAULT_SAFETY_DOCUMENT_TYPES = [
   'Daily Safety Meeting',
   'Toolbox Talk',
@@ -144,6 +146,7 @@ function recordDate(form = {}) {
 export function buildEmployeeSafetyRecords({ employeeName = '', forms = [], intakes = [], customTypes = [], customTopics = [] } = {}) {
   const records = [];
   (forms || []).forEach(form => {
+    if (!canUseLegacyFieldForm(form)) return;
     const matches = matchingFormEntries(form, employeeName);
     if (!matches.length) return;
     const type = safetyDocumentType(form, customTypes);

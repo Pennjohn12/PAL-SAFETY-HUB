@@ -20,6 +20,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PAL Safety Hub</title>
+  <script type="module" src="./assets/js/config/pal-environment.js?v=2026-08-28-staging-guard"></script>
   <script>if(new URLSearchParams(location.search).get('palProjectForm')==='1')document.documentElement.classList.add('pal-direct-form-route');</script>
   <style>
     .pal-direct-form-route body { visibility:hidden; }
@@ -2083,12 +2084,12 @@
             <button class="btn" style="background:#b91c1c;color:white;" onclick="clearForm('scissor-lift-inspection')">Clear Sheet</button>
           </div>
           <div class="warn-box" style="margin-bottom:14px;">Do NOT operate this equipment if any item is marked NO. Remove from service and notify your supervisor immediately.</div>
-          <form data-save-key="scissor-lift-inspection">
+          <form id="scissor-inspection-fields" data-save-key="scissor-lift-inspection">
             <div class="checklist-link-box">
               <h4>Link This Checklist</h4>
               <div class="form-grid">
                 <div class="field"><label>Project / Job Name</label><input name="linked_project" placeholder="Project or jobsite name"></div>
-                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value)" placeholder="Job #"></div>
+                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value,this)" placeholder="Job #"></div>
                 <div class="field"><label>Foreman / Supervisor</label><input name="linked_foreman" placeholder="Who should receive/review this"></div>
                 <div class="field"><label>Submitted By</label><input name="submitted_by" placeholder="Employee name"></div>
               </div>
@@ -2184,7 +2185,8 @@
             <label style="font-size:13px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px;">Comments / Deficiencies Found</label>
             <textarea style="width:100%;min-height:56px;border:none;border-bottom:2px solid #a9b8c8;background:repeating-linear-gradient(to bottom,transparent,transparent 27px,#bcc9d6 28px);line-height:28px;padding:0 2px;font:inherit;resize:none;"></textarea>
             <label style="font-size:13px;font-weight:700;color:var(--navy);display:block;margin:10px 0 4px;">Operator Signature</label>
-            <div class="sig-pad-wrap"><canvas></canvas><button class="sig-clear" type="button" onclick="clearSig(this)">Clear</button></div>
+            <div class="sig-pad-wrap"><input type="text" name="operator_signature" form="scissor-inspection-fields" class="typed-signature-input" placeholder="Type full name to sign"><button class="sig-clear" type="button" onclick="clearSig(this)">Clear</button></div>
+            <label><input type="checkbox" name="attestation_confirmed" value="yes" form="scissor-inspection-fields"> I performed and reviewed this inspection and confirm my typed signature for final submission. Defects do not authorize equipment use.</label>
           </div>
         </div><!-- end form-body -->
         <div class="sticky-actions"><button class="btn secondary" onclick="saveForm('scissor-lift-inspection');printPage()">Preview</button><button class="btn pdf" onclick="saveForm('scissor-lift-inspection');exportCurrentPagePDF()">Save PDF</button><button class="btn share" onclick="saveForm('scissor-lift-inspection');shareCurrentPage()">Share</button></div>
@@ -2211,12 +2213,12 @@
           </div>
           <div class="warn-box" style="margin-bottom:10px;padding:8px 12px;font-size:12px;">Do NOT use any scaffold where items are marked NO. Tag out and notify supervisor immediately.</div>
           <!-- TOP: Date, Inspector info, Signature - all above the table -->
-          <form data-save-key="scaffold-checklist">
+          <form id="scaffold-inspection-fields" data-save-key="scaffold-checklist">
             <div class="checklist-link-box">
               <h4>Link This Checklist</h4>
               <div class="form-grid">
                 <div class="field"><label>Project / Job Name</label><input name="linked_project" placeholder="Project or jobsite name"></div>
-                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value)" placeholder="Job #"></div>
+                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value,this)" placeholder="Job #"></div>
                 <div class="field"><label>Foreman / Supervisor</label><input name="linked_foreman" placeholder="Who should receive/review this"></div>
                 <div class="field"><label>Submitted By</label><input name="submitted_by" placeholder="Employee name"></div>
               </div>
@@ -2229,11 +2231,12 @@
             </div>
           </form>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px;align-items:end;">
-            <div class="field"><label style="font-size:13px;font-weight:700;color:var(--navy);">Inspector Printed Name</label><input style="width:100%;border:none;border-bottom:2px solid #a9b8c8;padding:6px 2px;font:inherit;background:transparent;"></div>
+            <div class="field"><label style="font-size:13px;font-weight:700;color:var(--navy);">Inspector Printed Name</label><input name="inspector_name" form="scaffold-inspection-fields" style="width:100%;border:none;border-bottom:2px solid #a9b8c8;padding:6px 2px;font:inherit;background:transparent;"></div>
             <div class="field"><label style="font-size:13px;font-weight:700;color:var(--navy);">Date</label><input type="date" style="width:100%;border:none;border-bottom:2px solid #a9b8c8;padding:6px 2px;font:inherit;background:transparent;"></div>
           </div>
           <label style="font-size:13px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px;">Inspector Signature</label>
-          <div class="sig-pad-wrap" style="margin-bottom:12px;"><canvas></canvas><button class="sig-clear" type="button" onclick="clearSig(this)">Clear</button></div>
+          <div class="sig-pad-wrap" style="margin-bottom:12px;"><input type="text" name="inspector_signature" form="scaffold-inspection-fields" class="typed-signature-input" placeholder="Type full name to sign"><button class="sig-clear" type="button" onclick="clearSig(this)">Clear</button></div>
+          <label><input type="checkbox" name="attestation_confirmed" value="yes" form="scaffold-inspection-fields"> I performed and reviewed this inspection and confirm my typed signature for final submission. Follow the tag-out warning for any NO answer.</label>
           <table class="scaffold-table">
             <thead>
               <tr>
@@ -2301,7 +2304,7 @@
               <h4>Link This Checklist</h4>
               <div class="form-grid">
                 <div class="field"><label>Project / Job Name</label><input name="linked_project" placeholder="Project or jobsite name"></div>
-                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value)" placeholder="Job #"></div>
+                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value,this)" placeholder="Job #"></div>
                 <div class="field"><label>Foreman / Supervisor</label><input name="linked_foreman" placeholder="Who should receive/review this"></div>
                 <div class="field"><label>Submitted By</label><input name="submitted_by" placeholder="Employee name"></div>
               </div>
@@ -2391,7 +2394,7 @@
               <h4>Link This Checklist</h4>
               <div class="form-grid">
                 <div class="field"><label>Project / Job Name</label><input name="linked_project" placeholder="Project or jobsite name"></div>
-                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value)" placeholder="Job #"></div>
+                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value,this)" placeholder="Job #"></div>
                 <div class="field"><label>Foreman / Supervisor</label><input name="linked_foreman" placeholder="Who should receive/review this"></div>
                 <div class="field"><label>Submitted By</label><input name="submitted_by" placeholder="Employee name"></div>
               </div>
@@ -2451,7 +2454,7 @@
               <h4>Link This Checklist</h4>
               <div class="form-grid">
                 <div class="field"><label>Project / Job Name</label><input name="linked_project" placeholder="Project or jobsite name"></div>
-                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value)" placeholder="Job #"></div>
+                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value,this)" placeholder="Job #"></div>
                 <div class="field"><label>Foreman / Supervisor</label><input name="linked_foreman" placeholder="Who should receive/review this"></div>
                 <div class="field"><label>Submitted By</label><input name="submitted_by" placeholder="Employee name"></div>
               </div>
@@ -2512,7 +2515,7 @@
               <h4>Link This Checklist</h4>
               <div class="form-grid">
                 <div class="field"><label>Project / Job Name</label><input name="linked_project" placeholder="Project or jobsite name"></div>
-                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value)" placeholder="Job #"></div>
+                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value,this)" placeholder="Job #"></div>
                 <div class="field"><label>Foreman / Supervisor</label><input name="linked_foreman" placeholder="Who should receive/review this"></div>
                 <div class="field"><label>Submitted By</label><input name="submitted_by" placeholder="Employee name"></div>
               </div>
@@ -2573,7 +2576,7 @@
               <h4>Link This Checklist</h4>
               <div class="form-grid">
                 <div class="field"><label>Project / Job Name</label><input name="linked_project" placeholder="Project or jobsite name"></div>
-                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value)" placeholder="Job #"></div>
+                <div class="field"><label>Job Number</label><input name="linked_job_number" class="job-number-field" oninput="syncJobNumber(this.value,this)" placeholder="Job #"></div>
                 <div class="field"><label>Foreman / Supervisor</label><input name="linked_foreman" placeholder="Who should receive/review this"></div>
                 <div class="field"><label>Submitted By</label><input name="submitted_by" placeholder="Employee name"></div>
               </div>
@@ -4129,6 +4132,7 @@
       });
     }
     function showPage(id) {
+      window.invalidatePalLinkedInspection?.();
       const restrictedPublicPages = new Set(['foreman-kit','daily-safety-meeting','toolbox-signin','daily-report','daily-timesheet','weekly-timesheet-fp','expense-report','new-hire-orientation','new-hire-drug-consent','new-hire-scaffold','new-hire-w4']);
       const openedFromProtectedProject = new URLSearchParams(window.location.search).get('palProjectForm') === '1';
       if (restrictedPublicPages.has(id) && !openedFromProtectedProject) {
@@ -4166,29 +4170,140 @@
       window.setTimeout(configureProjectFormReturn, 300);
       document.documentElement.classList.add('pal-direct-form-ready');
     }
+    function employeeFormReuseSession() {
+      return employeeFormReuseSession.state ||= {epoch:0, page:null, ownerUid:null, applied:false, retired:false, previews:new Set()};
+    }
+    function readEmployeeFormReuseActor() {
+      const uid = window.readPalReuseActor?.();
+      return typeof uid === 'string' && /^[A-Za-z0-9_:-]{1,128}(?![\s\S])/.test(uid) ? uid : null;
+    }
+    function holdEmployeeFormReuseView(page) {
+      if (!page) return;
+      page.hidden = true;
+      page.inert = true;
+      page.style.setProperty('display', 'none', 'important');
+    }
+    function employeeFormReuseFresh(session, epoch, ownerUid) {
+      try {
+        const uid = readEmployeeFormReuseActor();
+        const activePage = document.querySelector('.page.active');
+        return uid === ownerUid && readEmployeeFormReuseActor() === ownerUid &&
+          session.epoch === epoch && !session.retired && session.ownerUid === ownerUid && activePage === session.page;
+      } catch { return false; }
+    }
+    function handleEmployeeFormReuseAuthChange() {
+      const session = employeeFormReuseSession();
+      session.epoch++;
+      if (session.applied) {
+        session.retired = true;
+        const previews = [...session.previews];
+        session.previews.clear(); // Retire ownership BEFORE callbacks; never saved files or drafts.
+        for (const preview of previews) { try { preview.close(); } catch {} }
+        try { holdEmployeeFormReuseView(session.page); } catch {}
+        window.toastPalMessage?.('Copied inspection held. Sign in and reselect it in My PAL. Saved work was not deleted.');
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('reuse') === '1') applyEmployeeFormReuse(params.get('form'));
+    }
+    function captureEmployeeFormReusePageAccess(page) {
+      const session = employeeFormReuseSession(), epoch = session.epoch, ownerUid = session.ownerUid;
+      const draftFresh = window.capturePalDraftPageAccess?.(page) || (() => true);
+      if (!page || page !== session.page) return draftFresh;
+      return () => {
+        if (draftFresh() && session.applied && !!ownerUid && employeeFormReuseFresh(session, epoch, ownerUid)) return true;
+        if (session.applied) session.retired = true;
+        try { holdEmployeeFormReuseView(page); } catch {}
+        return false;
+      };
+    }
+    function registerEmployeeFormReusePreview(page, preview) {
+      if (!captureEmployeeFormReusePageAccess(page)()) { try { preview.close(); } catch {} return false; }
+      const session = employeeFormReuseSession();
+      const draft = typeof inspectionDraftSession === 'function' ? inspectionDraftSession().pages.get(page) : null;
+      if (draft && !draft.retired) draft.previews.add(preview);
+      else if (page === session.page) session.previews.add(preview);
+      return true;
+    }
+    function captureEmployeeFormReuseSubmission() {
+      const active = document.querySelector('.page.active');
+      const draftFresh = window.capturePalDraftPageAccess?.(active) || (() => true);
+      if (new URLSearchParams(window.location.search).get('reuse') !== '1' && active !== employeeFormReuseSession().page) {
+        if (!window.capturePalDraftPageAccess || !isOwnerBoundInspectionKey(active?.id)) return draftFresh;
+        return (page,formKey) => draftFresh() && (!page || (page===active && formKey===active.id)) &&
+          document.querySelector('.page.active')===active;
+      }
+      const session = employeeFormReuseSession(), epoch = session.epoch, ownerUid = session.ownerUid;
+      return (page, formKey) => {
+        if (draftFresh() && (!page || (page === session.page && formKey === page.id)) &&
+            session.applied && !!ownerUid && employeeFormReuseFresh(session, epoch, ownerUid)) return true;
+        session.retired = true;
+        try { holdEmployeeFormReuseView(session.page); } catch {}
+        return false;
+      };
+    }
+    window.handlePalFormReuseAuthChange = handleEmployeeFormReuseAuthChange;
+    window.capturePalReuseSubmission = captureEmployeeFormReuseSubmission;
+    window.capturePalReusePageAccess = captureEmployeeFormReusePageAccess;
     function applyEmployeeFormReuse(requestedForm) {
       const params = new URLSearchParams(window.location.search);
       if (params.get('employeeCenter') !== '1' || params.get('reuse') !== '1') return;
+      const session = employeeFormReuseSession();
+      if (session.retired || session.applied) return;
+      const page = document.getElementById(requestedForm);
+      if (!page) return;
+      session.page = page;
+      try { holdEmployeeFormReuseView(page); } catch { session.retired = true; return; }
+      let actorUid;
+      try { actorUid = readEmployeeFormReuseActor(); } catch { return; }
+      if (!actorUid) return; // DOM-ready is not Auth-ready; do not read private storage yet.
       let reuse;
       try { reuse = JSON.parse(sessionStorage.getItem('pal-employee-form-reuse') || 'null'); } catch { reuse = null; }
-      if (!reuse || reuse.formKey !== requestedForm || !reuse.documentData) return;
-      const page = document.getElementById(requestedForm);
-      if (!page || page.querySelector('.pal-reuse-review-box')) return;
-      page.querySelectorAll('input[name], select[name], textarea[name]').forEach(control => {
-        const name = control.name;
-        if (!Object.prototype.hasOwnProperty.call(reuse.documentData, name)) return;
-        if (/(signature|signed)/i.test(name) || /^(date|inspection_date|report_date|date_signed|submitted_date)$/i.test(name)) { if (control.type !== 'radio' && control.type !== 'checkbox') control.value = ''; return; }
-        const value = reuse.documentData[name];
-        if (control.type === 'radio') control.checked = String(control.value) === String(value);
-        else if (control.type === 'checkbox') control.checked = Array.isArray(value) ? value.map(String).includes(String(control.value)) : Boolean(value === true || String(value) === String(control.value));
-        else control.value = value == null ? '' : String(value);
-      });
-      const box = document.createElement('div');
-      box.className = 'pal-reuse-review-box';
-      box.style.cssText = 'margin:14px 0;padding:16px;border:2px solid #f59e0b;border-radius:14px;background:#fff8e6;color:#1b3a5c;line-height:1.45;';
-      box.innerHTML = '<strong>Copied from a previous inspection — review required</strong><p style="margin:6px 0 10px;">Review every copied response for today’s equipment and site conditions. Enter today’s date and sign again. PAL will create a separate record and will not alter the original.</p><label style="display:flex;gap:9px;align-items:flex-start;font-weight:800;"><input type="checkbox" id="pal-reuse-review-confirm" name="reuse_review_confirmed" value="yes" style="margin-top:4px;"> I performed and reviewed today’s inspection and updated anything that changed.</label>';
-      const toolbar = page.querySelector('.toolbar');
-      (toolbar?.parentNode || page).insertBefore(box, toolbar?.nextSibling || page.firstChild);
+      const forms = ['harness-checklist','scissor-lift-inspection','scaffold-checklist','decon-setup-checklist',
+        'ppe-inspection-checklist','respirator-checklist','demolition-safety-checklist'];
+      if (!reuse || reuse.version !== 'pal-owner-copy-v1' || reuse.actorUid !== actorUid ||
+          !forms.includes(requestedForm) || reuse.formKey !== requestedForm || !reuse.documentData ||
+          typeof reuse.documentData !== 'object' || Array.isArray(reuse.documentData)) {
+        session.retired = true;
+        window.toastPalMessage?.('This saved copy is unavailable. Sign in and reselect the inspection in My PAL. Saved work was not deleted.');
+        return;
+      }
+      session.ownerUid = actorUid;
+      const epoch = session.epoch, fresh = () => employeeFormReuseFresh(session, epoch, actorUid);
+      if (!fresh()) return;
+      try {
+        page.querySelectorAll('input[name], select[name], textarea[name]').forEach(control => {
+          if (!fresh()) return;
+          const name = control.name;
+          if (name === 'attestation_confirmed') { control.checked = false; return; }
+          if (/(signature|signed)/i.test(name)) {
+            control.value = '';
+            const display = control.closest('.sig-pad-wrap')?.querySelector('.typed-signature-display');
+            if (display) { display.textContent = 'Signature'; display.classList.remove('has-signature'); }
+            return;
+          }
+          if (control.type === 'date' || /^(date|inspection_date|report_date|date_signed|submitted_date|completed_date)$/i.test(name)) { if (control.type !== 'radio' && control.type !== 'checkbox') control.value = ''; return; }
+          if (!Object.prototype.hasOwnProperty.call(reuse.documentData, name)) return;
+          const value = reuse.documentData[name];
+          if (control.type === 'radio') control.checked = String(control.value) === String(value);
+          else if (control.type === 'checkbox') control.checked = Array.isArray(value) ? value.map(String).includes(String(control.value)) : Boolean(value === true || String(value) === String(control.value));
+          else control.value = value == null ? '' : String(value);
+        });
+        const box = document.createElement('div');
+        if (!fresh()) return;
+        box.className = 'pal-reuse-review-box';
+        box.style.cssText = 'margin:14px 0;padding:16px;border:2px solid #f59e0b;border-radius:14px;background:#fff8e6;color:#1b3a5c;line-height:1.45;';
+        box.innerHTML = '<strong>Copied from a previous inspection — review required</strong><p style="margin:6px 0 10px;">Review every copied response for today’s equipment and site conditions. Enter today’s date and sign again. PAL will create a separate record and will not alter the original.</p><label style="display:flex;gap:9px;align-items:flex-start;font-weight:800;"><input type="checkbox" id="pal-reuse-review-confirm" value="yes" style="margin-top:4px;"> I performed and reviewed today’s inspection and updated anything that changed.</label>';
+        const toolbar = page.querySelector('.toolbar');
+        if (!fresh()) return;
+        (toolbar?.parentNode || page).insertBefore(box, toolbar?.nextSibling || page.firstChild);
+        if (!fresh()) return;
+        session.applied = true;
+        page.hidden = false;
+        page.inert = false;
+        page.style.removeProperty('display');
+        if (!fresh()) { session.retired = true; holdEmployeeFormReuseView(page); }
+      } catch { session.retired = true; try { holdEmployeeFormReuseView(page); } catch {} }
     }
     function returnToProjectFieldForms() {
       const params = new URLSearchParams(window.location.search);
@@ -4226,6 +4341,7 @@
         const input = wrap.querySelector('.typed-signature-input');
         const display = wrap.querySelector('.typed-signature-display');
         if (input) input.value = '';
+        resetInspectionAttestation(wrap);
         if (display) {
           display.textContent = 'Signature';
           display.classList.remove('has-signature');
@@ -4286,8 +4402,9 @@ function addSignatureRow(targetId) {
       wrap.dataset.typedSigInited = '1';
       const oldCanvasId = canvas.id || '';
       const clearBtn = wrap.querySelector('.sig-clear');
-      canvas.remove();
-      const input = document.createElement('input');
+      const existingInput = canvas.matches('.typed-signature-input[name]');
+      if (!existingInput) canvas.remove();
+      const input = existingInput ? canvas : document.createElement('input');
       input.type = 'text';
       input.className = 'typed-signature-input';
       input.placeholder = 'Type full name to sign';
@@ -4301,10 +4418,22 @@ function addSignatureRow(targetId) {
         display.classList.toggle('has-signature', !!value);
       }
       input.addEventListener('input', updateTypedSignature);
+      const page = wrap.closest('.page');
+      if (page && !page.dataset.attestationResetBound) {
+        page.dataset.attestationResetBound = '1';
+        for (const event of ['input', 'change']) page.addEventListener(event, e => {
+          if (e.target.name !== 'attestation_confirmed') resetInspectionAttestation(wrap);
+        });
+      }
       wrap.insertBefore(input, clearBtn || null);
       wrap.insertBefore(display, clearBtn || null);
       if (clearBtn) clearBtn.textContent = 'Clear';
       updateTypedSignature();
+    }
+    function resetInspectionAttestation(element) {
+      const page = element.closest('.page');
+      const confirmation = page?.querySelector('input[name="attestation_confirmed"]');
+      if (confirmation) confirmation.checked = false;
     }
     function clearSig(btn) {
       const wrap = btn.closest('.sig-pad-wrap');
@@ -4312,6 +4441,7 @@ function addSignatureRow(targetId) {
       const input = wrap.querySelector('.typed-signature-input');
       const display = wrap.querySelector('.typed-signature-display');
       if (input) input.value = '';
+      resetInspectionAttestation(wrap);
       if (display) {
         display.textContent = 'Signature';
         display.classList.remove('has-signature');
@@ -4324,7 +4454,7 @@ function addSignatureRow(targetId) {
     }
     // Init any signature canvases already in the HTML (incident report signatures)
     function initAllSigPads() {
-      document.querySelectorAll('.sig-pad-wrap canvas').forEach(initSigPad);
+      document.querySelectorAll('.sig-pad-wrap canvas, .sig-pad-wrap .typed-signature-input[name]').forEach(initSigPad);
     }
     function addWorkerRow(name='', role='', hrs='', ot='') {
       const tbody = document.getElementById('worker-rows');
@@ -4500,57 +4630,209 @@ function addSignatureRow(targetId) {
     function toggleConditional(show, id) {
       document.getElementById(id).classList.toggle('hidden', !show);
     }
+    function inspectionDraftScope(form) {
+      const page = form.closest('.page');
+      const keys = ['harness-checklist','scissor-lift-inspection','scaffold-checklist','incident-report',
+        'decon-setup-checklist','ppe-inspection-checklist','respirator-checklist','demolition-safety-checklist'];
+      return page && keys.includes(page.id) && form.dataset.saveKey === page.id ? page : null;
+    }
+    function collectNamedDocumentFields(scope) {
+      const reuseFresh = captureEmployeeFormReusePageAccess(scope);
+      if (!reuseFresh()) return {};
+      const data = {};
+      scope.querySelectorAll('input[name], select[name], textarea[name]').forEach(control => {
+        if (!reuseFresh()) return;
+        if (control.disabled) return;
+        const name = control.name;
+        if (control.type === 'radio') {
+          if (control.checked) data[name] = control.value;
+          return;
+        }
+        if (control.type === 'checkbox') {
+          if (!control.checked) return;
+          if (Object.prototype.hasOwnProperty.call(data, name)) data[name] = Array.isArray(data[name]) ? [...data[name], control.value || true] : [data[name], control.value || true];
+          else data[name] = control.value || true;
+          return;
+        }
+        data[name] = control.value;
+      });
+      return reuseFresh() ? data : {};
+    }
     function formToJSON(form) {
+      const reuseFresh = captureEmployeeFormReusePageAccess(form.closest('.page'));
+      if (!reuseFresh()) return {};
+      const scope = inspectionDraftScope(form);
+      if (scope) {
+        const data = collectNamedDocumentFields(scope);
+        delete data.attestation_confirmed; // A saved draft never carries a final confirmation.
+        return reuseFresh() ? data : {};
+      }
       const data = {};
       new FormData(form).forEach((v,k)=>data[k]=v);
-      return data;
+      return reuseFresh() ? data : {};
     }
     function isPalSensitiveLocalSaveKey(key) {
       return /^new-hire-/i.test(String(key || '')) || /w4|ssn|drug|payroll|id/i.test(String(key || ''));
     }
+    function isOwnerBoundInspectionKey(key) {
+      return ['harness-checklist','scissor-lift-inspection','scaffold-checklist','decon-setup-checklist',
+        'ppe-inspection-checklist','respirator-checklist','demolition-safety-checklist'].includes(key);
+    }
+    function inspectionDraftSession() {
+      return inspectionDraftSession.state ||= {observed:false,epoch:0,pages:new Map()};
+    }
+    function captureInspectionDraftPageAccess(page) {
+      if (!page || !isOwnerBoundInspectionKey(page.id)) return () => true;
+      const session=inspectionDraftSession();
+      let uid;
+      try { uid=readEmployeeFormReuseActor(); } catch { uid=null; }
+      let state=session.pages.get(page);
+      if (!state && session.observed && uid) {
+        state={ownerUid:uid,epoch:session.epoch,retired:false,previews:new Set()};
+        session.pages.set(page,state);
+      }
+      const epoch=session.epoch;
+      return () => {
+        try {
+          if (state && !state.retired && session.observed && session.epoch===epoch &&
+              state.epoch===epoch && readEmployeeFormReuseActor()===state.ownerUid &&
+              readEmployeeFormReuseActor()===state.ownerUid && session.epoch===epoch && !state.retired) return true;
+        } catch {}
+        if (state) state.retired=true;
+        try { holdEmployeeFormReuseView(page); } catch {}
+        return false;
+      };
+    }
+    function handleInspectionDraftAuthChange() {
+      const session=inspectionDraftSession();session.observed=true;session.epoch++;
+      for (const [page,state] of session.pages) {
+        state.retired=true;
+        const previews=[...state.previews];state.previews.clear();
+        for (const preview of previews) { try { preview.close(); } catch {} }
+        try { holdEmployeeFormReuseView(page); } catch {}
+      }
+      if (session.pages.size) { try { window.toastPalMessage?.('Inspection draft held after an account change. Reload and sign in with its owner. Saved work was not deleted.'); } catch {} }
+      restoreInspectionDrafts();
+    }
+    function restoreInspectionDrafts() {
+      const session=inspectionDraftSession();
+      document.querySelectorAll('form[data-save-key]').forEach(form => {
+        const key=form.dataset.saveKey,page=form.closest('.page');
+        if (!isOwnerBoundInspectionKey(key) || page?.id!==key) return;
+        const fresh=captureInspectionDraftPageAccess(page);
+        if (!fresh()) return;
+        const state=session.pages.get(page);
+        if (state.restored) return;
+        state.restored=true; // Never replay storage over edits or on a later Auth transition.
+        const params=new URLSearchParams(window.location.search);
+        if (params.get('reuse')==='1' && params.get('form')===key) return;
+        try {
+          const raw=localStorage.getItem(`pal-owner-draft-v1:${state.ownerUid}:${key}`);
+          if (!fresh()) return;
+          if (raw) {
+            const saved=JSON.parse(raw);
+            if (!saved || Object.keys(saved).sort().join('|')!=='actorUid|documentData|formKey|version' ||
+                saved.version!=='pal-owner-draft-v1' || saved.actorUid!==state.ownerUid || saved.formKey!==key ||
+                !saved.documentData || typeof saved.documentData!=='object' || Array.isArray(saved.documentData)) throw Error();
+            if (typeof window.palSensitiveOrdinaryRecord !== 'function'
+              || window.palSensitiveOrdinaryRecord({ formKey:key, documentData:saved.documentData })) throw Error();
+            fillForm(form,saved.documentData,fresh);
+          }
+          if (!fresh()) return;
+          page.hidden=false;page.inert=false;page.style.removeProperty('display');
+          if (!fresh()) return;
+        } catch {
+          state.retired=true;try { holdEmployeeFormReuseView(page); } catch {}
+          window.toastPalMessage?.('Saved inspection held. Reload and sign in with its owner. Saved work was not deleted.');
+        }
+      });
+    }
+    window.capturePalDraftPageAccess=captureInspectionDraftPageAccess;
+    window.handlePalDraftAuthChange=handleInspectionDraftAuthChange;
     function savePalFormLocally(key, data) {
       if (!key) return false;
-      if (isPalSensitiveLocalSaveKey(key)) {
-        localStorage.removeItem(`pal-${key}`);
-        return false;
+      if (isPalSensitiveLocalSaveKey(key) || typeof window.palSensitiveOrdinaryRecord !== 'function'
+        || window.palSensitiveOrdinaryRecord({ formKey:key, documentData:data })) return false;
+      if (isOwnerBoundInspectionKey(key)) {
+        const page=document.getElementById(key),fresh=captureInspectionDraftPageAccess(page);
+        if (!page || !fresh()) return false;
+        const state=inspectionDraftSession().pages.get(page);
+        try {
+          const serialized=JSON.stringify({version:'pal-owner-draft-v1',actorUid:state.ownerUid,formKey:key,documentData:data});
+          if (!fresh()) return false;
+          localStorage.setItem(`pal-owner-draft-v1:${state.ownerUid}:${key}`,serialized);
+          return fresh();
+        } catch { return false; }
       }
       localStorage.setItem(`pal-${key}`, JSON.stringify(data));
       return true;
     }
     window.isPalSensitiveLocalSaveKey = isPalSensitiveLocalSaveKey;
     window.savePalFormLocally = savePalFormLocally;
-    function fillForm(form, data) {
+    function fillForm(form, data, fresh = () => true) {
       if (!data) return;
+      const scope = inspectionDraftScope(form);
+      if (scope) {
+        scope.querySelectorAll('input[name], select[name], textarea[name]').forEach(control => {
+          if (!fresh()) return;
+          if (control.disabled || control.readOnly) return;
+          const name = control.name;
+          if (name === 'attestation_confirmed') { control.checked = false; return; }
+          if (!Object.prototype.hasOwnProperty.call(data, name)) return;
+          const value = data[name];
+          if (control.type === 'radio') control.checked = String(value) === control.value;
+          else if (control.type === 'checkbox') control.checked = Array.isArray(value) ? value.includes(control.value) : value === control.value;
+          else control.value = value == null ? '' : String(value);
+          if (/(signature|signed)/i.test(name)) {
+            const display = control.closest('.sig-pad-wrap')?.querySelector('.typed-signature-display');
+            if (display) { display.textContent = control.value.trim() || 'Signature'; display.classList.toggle('has-signature', !!control.value.trim()); }
+          }
+        });
+        return;
+      }
       Object.entries(data).forEach(([k,v]) => {
         const el = form.elements[k];
+        if (k === 'attestation_confirmed') { if (el) el.checked = false; return; }
         if (el) el.value = v;
       });
+      resetInspectionAttestation(form);
     }
     function saveForm(pageId) {
       const page = document.getElementById(pageId);
+      const reuseFresh = captureEmployeeFormReusePageAccess(page);
+      if (!reuseFresh()) return;
       const form = page.querySelector('form[data-save-key]');
       if (!form) return;
       const key = form.dataset.saveKey;
       const data = formToJSON(form);
+      if (!reuseFresh()) return;
       if (savePalFormLocally(key, data)) {
         palNotice('Saved on this device.');
       } else {
-        palNotice('Sensitive form not saved on this device.');
+        palNotice(isOwnerBoundInspectionKey(key)
+          ? 'Inspection draft not saved. Check your account or device storage; keep this form open.'
+          : 'Sensitive form not saved on this device.');
       }
     }
     function restoreForms() {
       document.querySelectorAll('form[data-save-key]').forEach(form => {
         const key = form.dataset.saveKey;
+        if (isOwnerBoundInspectionKey(key)) return; // Old ownerless drafts stay stored, never guessed or migrated.
         if (isPalSensitiveLocalSaveKey(key)) {
-          localStorage.removeItem(`pal-${key}`);
           return;
         }
         const saved = localStorage.getItem(`pal-${key}`);
-        if (saved) fillForm(form, JSON.parse(saved));
+        if (saved && typeof window.palSensitiveOrdinaryRecord === 'function') {
+          const data = JSON.parse(saved);
+          if (!window.palSensitiveOrdinaryRecord({ formKey:key, documentData:data })) fillForm(form, data);
+        }
       });
+      restoreInspectionDrafts();
       const sharedJobNumber = localStorage.getItem('pal-shared-job-number') || '';
       if (sharedJobNumber) {
-        document.querySelectorAll('.job-number-field').forEach(field => field.value = sharedJobNumber);
+        document.querySelectorAll('.job-number-field').forEach(field => {
+          if (!isOwnerBoundInspectionKey(field.closest('.page')?.id)) field.value = sharedJobNumber;
+        });
       }
     }
     function toastPalMessage(message) {
@@ -4621,9 +4903,12 @@ function addSignatureRow(targetId) {
         .replace(/^-|-$/g, '') || 'PAL-Safety-Document';
     }
     function copyLiveValuesIntoClone(originalPage, clonedPage) {
+      const reuseFresh = captureEmployeeFormReusePageAccess(originalPage);
+      if (!reuseFresh()) return false;
       const originalFields = originalPage.querySelectorAll('input, textarea, select');
       const clonedFields = clonedPage.querySelectorAll('input, textarea, select');
       originalFields.forEach((field, index) => {
+        if (!reuseFresh()) return;
         const clone = clonedFields[index];
         if (!clone) return;
         if (field.tagName === 'TEXTAREA') {
@@ -4644,6 +4929,7 @@ function addSignatureRow(targetId) {
       const originalCanvases = originalPage.querySelectorAll('canvas');
       const clonedCanvases = clonedPage.querySelectorAll('canvas');
       originalCanvases.forEach((canvas, index) => {
+        if (!reuseFresh()) return;
         const cloneCanvas = clonedCanvases[index];
         if (!cloneCanvas) return;
         try {
@@ -4656,18 +4942,21 @@ function addSignatureRow(targetId) {
           cloneCanvas.replaceWith(img);
         } catch (e) {}
       });
+      return reuseFresh();
     }
     function getCleanPrintableHTML() {
       const activePage = document.querySelector('.page.active');
       if (!activePage) return '';
+      const reuseFresh = captureEmployeeFormReusePageAccess(activePage);
+      if (!reuseFresh()) return '';
       const cleanTitle = getCleanDocumentTitle();
       const clonedPage = activePage.cloneNode(true);
-      copyLiveValuesIntoClone(activePage, clonedPage);
+      if (!reuseFresh() || !copyLiveValuesIntoClone(activePage, clonedPage) || !reuseFresh()) return '';
       clonedPage.classList.add('active');
       clonedPage.style.display = 'block';
       clonedPage.querySelectorAll('.sticky-actions, .toolbar, .btn, button, #install-banner, nav, header').forEach(el => el.remove());
       const styles = Array.from(document.querySelectorAll('style')).map(s => s.innerHTML).join('\n');
-      return `<!DOCTYPE html>
+      const printable = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
@@ -5048,19 +5337,24 @@ function returnToApp() {
     try {
       const active = document.querySelector('.page.active');
       if (!active) return;
+      const reuseFresh = window.capturePalReusePageAccess(active);
+      if (!reuseFresh()) return;
       const form = active.querySelector('form[data-save-key]');
       if (!form) return;
       const key = form.dataset.saveKey;
       if (!key) return;
       const data = typeof formToJSON === 'function' ? formToJSON(form) : Object.fromEntries(new FormData(form).entries());
+      if (!reuseFresh()) return;
       if (typeof savePalFormLocally === 'function') {
         savePalFormLocally(key, data);
       } else {
+        if (typeof window.palSensitiveOrdinaryRecord !== 'function' || window.palSensitiveOrdinaryRecord({ formKey:key, documentData:data })) return;
         localStorage.setItem('pal-' + key, JSON.stringify(data));
       }
     } catch(e) {}
   }
   function openPalDocumentPreview(autoPrint){
+    if (!window.capturePalReusePageAccess(document.querySelector('.page.active'))()) return;
     if (typeof openCleanPrintWindow === 'function') {
       openCleanPrintWindow(!!autoPrint);
     } else if (typeof printPage === 'function') {
@@ -5078,8 +5372,11 @@ function returnToApp() {
     openPalDocumentPreview(true);
   };
   window.palShareDocument = async function(){
+    const reuseFresh = window.capturePalReusePageAccess(document.querySelector('.page.active'));
+    if (!reuseFresh()) return;
     saveActiveFormSilently();
     const cleanTitle = typeof getCleanDocumentTitle === 'function' ? getCleanDocumentTitle().replace(/-/g, ' ') : 'PAL Safety Document';
+    if (!reuseFresh()) return;
     if (navigator.share) {
       try {
         await navigator.share({ title: cleanTitle, text: cleanTitle + ' - PAL Safety Hub' });
@@ -5088,7 +5385,7 @@ function returnToApp() {
         if (err && err.name === 'AbortError') return;
       }
     }
-    openPalDocumentPreview();
+    if (reuseFresh()) openPalDocumentPreview();
   };
   window.standardizePalFormFooters = function(){
     document.querySelectorAll('.sticky-actions').forEach(function(bar){
@@ -5184,44 +5481,58 @@ function returnToApp() {
 
 </body>
 </html>`;
+      return reuseFresh() ? printable : '';
     }
     function openCleanPrintWindow(autoPrint = false) {
+      const activePage = document.querySelector('.page.active'), reuseFresh = captureEmployeeFormReusePageAccess(activePage);
+      if (!activePage || !reuseFresh()) return false;
+      const printable = getCleanPrintableHTML();
+      if (!printable || !reuseFresh()) return false;
       const oldTitle = document.title;
       const cleanTitle = getCleanDocumentTitle();
+      if (!reuseFresh()) return false;
       document.title = cleanTitle;
+      if (!reuseFresh()) return false;
       const printWindow = window.open('', '_blank');
+      if (!reuseFresh()) { try { printWindow?.close(); } catch {} return false; }
       if (!printWindow) {
         // Popup blocked fallback: print current page with clean title.
         window.print();
-        setTimeout(() => { document.title = oldTitle || 'PAL Safety Hub'; }, 1000);
-        return;
+        setTimeout(() => { if (reuseFresh()) document.title = oldTitle || 'PAL Safety Hub'; }, 1000);
+        return true;
       }
+      if (!registerEmployeeFormReusePreview(activePage, printWindow)) return false;
       printWindow.document.open();
-      printWindow.document.write(getCleanPrintableHTML());
+      if (!reuseFresh()) return false;
+      printWindow.document.write(printable);
+      if (!reuseFresh()) return false;
       printWindow.document.close();
+      if (!reuseFresh()) return false;
       if (autoPrint) {
         setTimeout(() => {
+          if (!reuseFresh()) return;
           try {
             printWindow.focus();
             printWindow.print();
           } catch (e) {
-            window.print();
+            if (reuseFresh()) window.print();
           }
         }, 450);
       }
-      setTimeout(() => { document.title = oldTitle || 'PAL Safety Hub'; }, 1000);
+      setTimeout(() => { if (reuseFresh()) document.title = oldTitle || 'PAL Safety Hub'; }, 1000);
+      return true;
     }
     function printPage() {
-      openCleanPrintWindow();
-      palSavedMessage('saved');
+      if (openCleanPrintWindow()) palSavedMessage('saved');
     }
     async function exportCurrentPagePDF() {
-      openCleanPrintWindow(true);
-      palSavedMessage('pdf');
+      if (openCleanPrintWindow(true)) palSavedMessage('pdf');
     }
     async function shareCurrentPage() {
       const activePage = document.querySelector('.page.active');
       if (!activePage) return;
+      const reuseFresh = captureEmployeeFormReusePageAccess(activePage);
+      if (!reuseFresh()) return;
       const cleanTitle = getCleanDocumentTitle().replace(/-/g, ' ');
       const form = activePage.querySelector('form[data-save-key]');
       const data = form ? formToJSON(form) : {};
@@ -5230,6 +5541,7 @@ function returnToApp() {
         .map(([k,v]) => `${k.replace(/_/g, ' ')}: ${v}`)
         .join('\n');
       const shareBody = cleanTitle + '\n\nPAL Environmental Services\n\n' + (prettyData || '');
+      if (!reuseFresh()) return;
       if (navigator.share) {
         try {
           await navigator.share({ title: cleanTitle, text: shareBody });
@@ -5238,7 +5550,7 @@ function returnToApp() {
           if (err && err.name === 'AbortError') return;
         }
       }
-      openCleanPrintWindow();
+      if (reuseFresh()) openCleanPrintWindow();
     }
     let activeToolboxTalkKey = '';
     function getToolboxUi() {
@@ -5323,29 +5635,41 @@ function returnToApp() {
       });
     }
     async function saveCurrentPageToFiles() {
+      const reuseFresh = captureEmployeeFormReusePageAccess(document.querySelector('.page.active'));
+      if (!reuseFresh()) return;
       try {
         const title = (typeof getCleanDocumentTitle === 'function' ? getCleanDocumentTitle() : 'PAL-Safety-Document').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'pal-safety-document';
         const html = typeof getCleanPrintableHTML === 'function' ? getCleanPrintableHTML() : document.documentElement.outerHTML;
+        if (!html || !reuseFresh()) return;
         const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = `${title}.html`; a.style.display = 'none';
-        document.body.appendChild(a); a.click(); a.remove();
+        if (!reuseFresh()) return;
+        document.body.appendChild(a); if (reuseFresh()) a.click(); a.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 10000);
         if (typeof toastPalMessage === 'function') toastPalMessage('Document saved to your files.');
         else palNotice('Document saved to your files.');
       } catch (error) {
+        if (!reuseFresh()) return;
         if (error?.name === 'AbortError') return;
         console.error('Save to Files failed', error);
         if (typeof toastPalMessage === 'function') toastPalMessage('Could not save the file. Try Print / PDF instead.');
         else palNotice('Could not save the file. Try Print / PDF instead.');
       }
     }
-function syncJobNumber(value) {
+function syncJobNumber(value, source = null) {
+      const sourcePage = source?.closest('.page');
+      const ownedInspection = isOwnerBoundInspectionKey(sourcePage?.id);
+      const fresh = ownedInspection ? captureEmployeeFormReusePageAccess(sourcePage) : () => true;
+      if (!fresh()) return;
       document.querySelectorAll('.job-number-field').forEach(field => {
+        const targetPage = field.closest('.page');
+        if (ownedInspection ? targetPage !== sourcePage : isOwnerBoundInspectionKey(targetPage?.id)) return;
+        if (!fresh()) return;
         if (field.value !== value) field.value = value;
       });
-      localStorage.setItem('pal-shared-job-number', value || '');
+      if (!ownedInspection) localStorage.setItem('pal-shared-job-number', value || '');
     }
     function openTalk(key) {
   activeToolboxTalkKey = key;
@@ -5654,44 +5978,80 @@ function closeTalk() {
     });
   </script>
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { getFirestore, collection, addDoc, getDocs, doc, getDoc, query, orderBy, serverTimestamp, where, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { app, auth, db, submitEmployeeFieldFormCallable } from "./assets/js/config/pal-firebase.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, serverTimestamp, where, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
-    const firebaseConfig = {
-      apiKey: "AIzaSyCxV6nTIqaaSZCtKq74lx72IBgUwKwEa80",
-      authDomain: "pal-safety-hub.firebaseapp.com",
-      projectId: "pal-safety-hub",
-      storageBucket: "pal-safety-hub.firebasestorage.app",
-      messagingSenderId: "461653262208",
-      appId: "1:461653262208:web:fb88dc50ea0a2f68630b65"
-    };
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-    const functions = getFunctions(app, 'us-east1');
-    const submitEmployeeFieldFormCallable = httpsCallable(functions, 'submitEmployeeFieldForm');
+    import { canUseLegacyFieldForm as canUseLegacyIncidentForm } from "./assets/js/legacy-field-form-boundary.js";
+    import { isSensitiveOrdinaryRecord } from "./assets/js/security/sensitive-ordinary-boundary.js";
+    const LEGACY_INCIDENT_UNAVAILABLE = 'Protected incidents, payroll and identity records require their authorized workflow. Existing drafts remain preserved.';
+    function canUseLegacyFieldForm(record) {
+      return canUseLegacyIncidentForm(record) && !isSensitiveOrdinaryRecord(record);
+    }
+    window.palSensitiveOrdinaryRecord = isSensitiveOrdinaryRecord;
+    import { PAL_FIELD_WORKFLOW_DELIVERY_MODE, FIELD_WORKFLOW_HOLD_MESSAGE, fieldWorkflowWriteAllowed } from "./assets/js/field-workflow-delivery-policy.js";
+    import { createLinkedFieldInspectionSubmissionPage, isLinkedInspection, PAL_LINKED_INSPECTION_SUBMISSION_MODE } from "./assets/js/linked-field-inspection-submission-page.js";
     let palProjects = [];
     let palCurrentUser = null;
     let palCurrentUserProfile = null;
+    let palFormAuthEpoch = 0;
+    let palProjectRefreshEpoch = 0;
     let palDailyReportInitialized = false;
+    // Owner binding protects UI routing only; server authorization is unchanged.
+    window.readPalReuseActor = () => palCurrentUser?.uid && palCurrentUser.uid === auth.currentUser?.uid ? palCurrentUser.uid : null;
     const originalSaveForm = window.saveForm;
     window.refreshDailyReportProjects = refreshDailyReportProjects;
     window.openProjectDashboardFromReport = openProjectDashboardFromReport;
     window.returnToProjectDashboard = returnToProjectDashboard;
     window.submitActiveDocumentToProject = submitActiveDocumentToProject;
-    onAuthStateChanged(auth, async (user) => {
+    let palLinkedInspectionSubmission = null;
+    window.invalidatePalLinkedInspection = () => palLinkedInspectionSubmission?.invalidate();
+    // Independent source gate stays disabled. App/Auth/db share the existing
+    // environment binding; the Staging-only adapter MUST still refuse Production.
+    if (PAL_LINKED_INSPECTION_SUBMISSION_MODE === 'enabled') {
+      try {
+        palLinkedInspectionSubmission = createLinkedFieldInspectionSubmissionPage({app,auth,onAuthStateChanged,getFunctions,httpsCallable,
+          readActivationMode:()=>fieldWorkflowWriteAllowed(PAL_FIELD_WORKFLOW_DELIVERY_MODE,'secure')?PAL_LINKED_INSPECTION_SUBMISSION_MODE:'disabled',newId:()=>crypto.randomUUID(),
+          readSelection:()=>{
+            const {active,form}=getActiveDocumentForm();
+            return {form:active,formType:form?.dataset.saveKey || '',projectId:document.getElementById('pal-secure-project-'+active?.id)?.value || ''};
+          }});
+        document.querySelectorAll('.page').forEach(page=>{
+          if (!isLinkedInspection(page.id,page.id)) return;
+          const label=document.createElement('label'),input=document.createElement('input');
+          label.textContent='Exact PAL project ID for secure Staging submission';input.id='pal-secure-project-'+page.id;
+          input.type='text';input.autocomplete='off';input.maxLength=128;
+          // No name: selector metadata is not inspection payload or draft data.
+          label.append(input);page.prepend(label);
+        });
+        const invalidate=event=>{if(event.target?.closest?.('.page'))palLinkedInspectionSubmission?.invalidate();};
+        document.addEventListener('input',invalidate,true);document.addEventListener('change',invalidate,true);
+        window.addEventListener('pagehide',()=>palLinkedInspectionSubmission?.close(),{once:true});
+      } catch { palLinkedInspectionSubmission?.close();palLinkedInspectionSubmission=null; }
+    }
+    onAuthStateChanged(auth, handlePalFormAuthChange, () => handlePalFormAuthChange(null));
+    async function handlePalFormAuthChange(user) {
+      const token = ++palFormAuthEpoch;
+      ++palProjectRefreshEpoch;
       palCurrentUser = user || null;
-      palCurrentUserProfile = user ? await loadUserProfile(user) : null;
+      palCurrentUserProfile = null;
+      try { window.handlePalDraftAuthChange?.(); } catch {} // Retire draft ownership before any asynchronous work.
+      try { window.handlePalFormReuseAuthChange?.(); } catch {} // A view error must not stop Auth cache retirement.
+      clearDailyReportProjectChoice();
+      if (!user) return;
+      const uid = user.uid;
+      const profile = await loadUserProfile(user);
+      if (token !== palFormAuthEpoch || auth.currentUser?.uid !== uid || palCurrentUser?.uid !== uid) return;
+      palCurrentUserProfile = profile;
       await refreshDailyReportProjects();
-    });
+    }
     async function loadUserProfile(user) {
       try {
         const q = query(collection(db, 'users'), where('uid', '==', user.uid), limit(1));
         const snap = await getDocs(q);
         if (!snap.empty) return { id: snap.docs[0].id, ...snap.docs[0].data() };
       } catch (err) {
-        console.error('Could not load user profile', err);
+        console.error('Could not load user profile.');
       }
       return { uid: user.uid, email: user.email, name: user.displayName || user.email, role: 'foreman' };
     }
@@ -5699,33 +6059,44 @@ function closeTalk() {
       const role = (palCurrentUserProfile?.role || '').toLowerCase();
       return ['office', 'admin', 'administrator', 'project manager', 'project_manager'].includes(role);
     }
+    function clearDailyReportProjectChoice() {
+      palProjects = [];
+      const select = document.getElementById('daily-report-project-select');
+      if (select) { select.innerHTML = '<option value="">Select a project...</option>'; select.value = ''; }
+      const status = document.getElementById('daily-report-cloud-status');
+      const hint = document.getElementById('daily-report-project-hint');
+      if (status) status.textContent = 'Local only';
+      if (hint) hint.textContent = 'Sign in through the Projects page to load your assigned projects here.';
+      document.getElementById('daily-report-project-back')?.classList.add('hidden');
+      // Do not erase editable form content, saved drafts or stored project data.
+    }
     async function refreshDailyReportProjects() {
+      const token = ++palProjectRefreshEpoch, authEpoch = palFormAuthEpoch, uid = palCurrentUser?.uid;
+      const fresh = () => token === palProjectRefreshEpoch && authEpoch === palFormAuthEpoch && uid &&
+        auth.currentUser?.uid === uid && palCurrentUser?.uid === uid;
       const select = document.getElementById('daily-report-project-select');
       const status = document.getElementById('daily-report-cloud-status');
       const hint = document.getElementById('daily-report-project-hint');
-      const backBtn = document.getElementById('daily-report-project-back');
       if (!select || !status || !hint) return;
-      if (!palCurrentUser) {
-        palProjects = [];
-        select.innerHTML = '<option value="">Select a project...</option>';
-        status.textContent = 'Local only';
-        hint.textContent = 'Sign in through the Projects page to load your assigned projects here.';
-        backBtn?.classList.add('hidden');
-        applyProjectSelectionFromStorage();
-        return;
-      }
+      clearDailyReportProjectChoice();
+      if (!fresh()) return;
+      const office = isOfficeRole(), email = (palCurrentUser?.email || '').toLowerCase();
       try {
         const q = query(collection(db, 'projects'), orderBy('createdAt', 'desc'));
+        if (!fresh()) return;
         const snap = await getDocs(q);
+        if (!fresh()) return;
         const all = [];
-        snap.forEach(docSnap => all.push({ id: docSnap.id, ...docSnap.data() }));
-        palProjects = all.filter(p => {
-          if (isOfficeRole()) return true;
+        snap.forEach(docSnap => all.push({ ...docSnap.data(), id: docSnap.id }));
+        const visible = all.filter(p => {
+          if (office) return true;
           const foremen = Array.isArray(p.foremen) ? p.foremen : [];
-          return foremen.some(f => (f.email || '').toLowerCase() === (palCurrentUser?.email || '').toLowerCase() || (f.uid && f.uid === palCurrentUser?.uid)) || p.createdBy === palCurrentUser?.uid;
+          return foremen.some(f => (f.email || '').toLowerCase() === email || (f.uid && f.uid === uid)) || p.createdBy === uid;
         });
+        if (!fresh()) return;
+        palProjects = visible;
       select.innerHTML = '<option value="">Select a project...</option>' + palProjects.map(function(p){
-  return '<option value="' + p.id + '">' + escapeHtml(p.name || 'Project') + (p.jobNumber ? ' - ' + escapeHtml(p.jobNumber) : '') + '</option>';
+  return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name || 'Project') + (p.jobNumber ? ' - ' + escapeHtml(p.jobNumber) : '') + '</option>';
 }).join('');
 hint.textContent = palProjects.length
   ? palProjects.length + ' project' + (palProjects.length === 1 ? '' : 's') + ' available for cloud save.'
@@ -5733,7 +6104,9 @@ hint.textContent = palProjects.length
 status.textContent = palProjects.length ? 'Ready for cloud save' : 'No projects available';
 applyProjectSelectionFromStorage();
       } catch (err) {
-        console.error(err);
+        if (!fresh()) return;
+        clearDailyReportProjectChoice();
+        console.error('Project list unavailable.');
         status.textContent = 'Cloud unavailable';
         hint.textContent = 'Could not load projects right now. You can still save on this device.';
       }
@@ -5764,13 +6137,13 @@ applyProjectSelectionFromStorage();
       const fromQuery = params.get('projectId');
       const stored = getStoredCurrentProject();
       const preferredId = fromQuery || stored?.id || '';
-      if (preferredId) select.value = preferredId;
+      if (preferredId && palProjects.some(p => p.id === preferredId)) select.value = preferredId;
       if (!palDailyReportInitialized) {
         bindDailyReportProjectSelection();
         palDailyReportInitialized = true;
       }
       syncDailyReportProjectFields();
-      if (stored?.id || fromQuery) backBtn?.classList.remove('hidden');
+      if (palProjects.some(p => p.id === select.value)) backBtn?.classList.remove('hidden');
       if (params.get('page') === 'daily-report') {
         showPage('daily-report');
       }
@@ -5785,10 +6158,7 @@ applyProjectSelectionFromStorage();
       const status = document.getElementById('daily-report-cloud-status');
       const hint = document.getElementById('daily-report-project-hint');
       if (!select || !status || !hint) return;
-      const project = palProjects.find(p => p.id === select.value) || getStoredCurrentProject();
-      if (project && project.id && select.value !== project.id && palProjects.some(p => p.id === project.id)) {
-        select.value = project.id;
-      }
+      const project = palProjects.find(p => p.id === select.value);
       if (project && project.id) {
         const page = document.getElementById('daily-report');
         const form = page?.querySelector('form[data-save-key="daily-report"]');
@@ -5809,6 +6179,7 @@ applyProjectSelectionFromStorage();
       }
     }
     async function saveDailyReportToFirestore() {
+      if (!fieldWorkflowWriteAllowed(PAL_FIELD_WORKFLOW_DELIVERY_MODE,'legacy')) return {saved:false,reason:'workflow-hold'};
       if (!palCurrentUser) return { saved: false, reason: 'not-signed-in' };
       const select = document.getElementById('daily-report-project-select');
       const projectId = select?.value || getStoredCurrentProject()?.id;
@@ -5847,6 +6218,7 @@ applyProjectSelectionFromStorage();
         if (typeof window.savePalFormLocally === 'function') {
           window.savePalFormLocally(key, data);
         } else {
+          if (typeof window.palSensitiveOrdinaryRecord !== 'function' || window.palSensitiveOrdinaryRecord({ formKey:key, documentData:data })) return;
           localStorage.setItem('pal-' + key, JSON.stringify(data));
         }
       }
@@ -5854,6 +6226,8 @@ applyProjectSelectionFromStorage();
         .then((result) => {
           if (result.saved) {
             if (typeof window.toastPalMessage === 'function') window.toastPalMessage('Saved on this device and to the project.');
+          } else if (result.reason === 'workflow-hold') {
+            window.toastPalMessage?.(FIELD_WORKFLOW_HOLD_MESSAGE);
           } else if (result.reason === 'no-project') {
             if (typeof window.toastPalMessage === 'function') window.toastPalMessage('Saved on this device. Pick a project to send it to PAL Projects.');
           } else if (result.reason === 'not-signed-in') {
@@ -5885,24 +6259,11 @@ applyProjectSelectionFromStorage();
     function getActiveDocumentForm() {
       const active = document.querySelector('.page.active');
       if (!active) return { active: null, form: null, data: {} };
+      const reuseFresh = window.capturePalReusePageAccess(active);
+      if (!reuseFresh()) return { active: null, form: null, data: {} };
       const form = active.querySelector('form[data-save-key]');
-      const data = {};
-      active.querySelectorAll('input[name], select[name], textarea[name]').forEach(control => {
-        if (control.disabled) return;
-        const name = control.name;
-        if (control.type === 'radio') {
-          if (control.checked) data[name] = control.value;
-          return;
-        }
-        if (control.type === 'checkbox') {
-          if (!control.checked) return;
-          if (Object.prototype.hasOwnProperty.call(data, name)) data[name] = Array.isArray(data[name]) ? [...data[name], control.value || true] : [data[name], control.value || true];
-          else data[name] = control.value || true;
-          return;
-        }
-        data[name] = control.value;
-      });
-      return { active, form, data };
+      const data = collectNamedDocumentFields(active);
+      return reuseFresh() ? { active, form, data } : { active:null, form:null, data:{} };
     }
     function cleanProjectValue(value) {
       return String(value || '').trim().toLowerCase();
@@ -5953,26 +6314,70 @@ applyProjectSelectionFromStorage();
       }
       return null;
     }
+    let palDocumentSubmissionInFlight = false;
     async function submitActiveDocumentToProject() {
+      if (palDocumentSubmissionInFlight) return;
+      const reuseRoute = new URLSearchParams(window.location.search).get('reuse') === '1';
+      const reuseFresh = window.capturePalReuseSubmission?.() || (reuseRoute || window.capturePalDraftPageAccess ? null : () => true);
+      if (typeof reuseFresh !== 'function' || !reuseFresh()) {
+        window.toastPalMessage?.('Copied inspection held. Sign in and reselect it in My PAL.');
+        return;
+      }
       const submitButton = document.activeElement?.matches?.('.submit-project') ? document.activeElement : null;
       const { active, form, data } = getActiveDocumentForm();
-      if (!active) return;
-      if (submitButton) {
-        submitButton.disabled = true;
-        submitButton.textContent = 'Submitting...';
-      }
-      if (form) {
-        const key = form.dataset.saveKey;
-        if (key) {
-          if (typeof window.savePalFormLocally === 'function') {
-            window.savePalFormLocally(key, data);
-          } else {
-            localStorage.setItem('pal-' + key, JSON.stringify(data));
+      if (!active || !reuseFresh(active, form?.dataset.saveKey)) return;
+      palDocumentSubmissionInFlight = true;
+      let draftSaved = false;
+      try {
+        if (submitButton) {
+          submitButton.disabled = true;
+          submitButton.textContent = 'Submitting...';
+        }
+        if (!reuseFresh()) return;
+        const secureRoute = PAL_LINKED_INSPECTION_SUBMISSION_MODE === 'enabled' && isLinkedInspection(form?.dataset.saveKey,active.id);
+        if (!fieldWorkflowWriteAllowed(PAL_FIELD_WORKFLOW_DELIVERY_MODE,secureRoute?'secure':'legacy')) {
+          window.toastPalMessage?.(FIELD_WORKFLOW_HOLD_MESSAGE);return;
+        }
+        if (secureRoute) {
+          if (new URLSearchParams(window.location.search).get('reuse') === '1' && !document.getElementById('pal-reuse-review-confirm')?.checked) {
+            window.toastPalMessage?.('Review the copied inspection and check the confirmation before submitting.');
+            return;
+          }
+          if (!palLinkedInspectionSubmission) {
+            window.toastPalMessage?.('Secure inspection submission is unavailable. No legacy submission was attempted.');
+            return;
+          }
+          if (!reuseFresh()) return;
+          const result=await palLinkedInspectionSubmission.submit({form:active,formType:form.dataset.saveKey,boundedFormPayload:data});
+          if (!reuseFresh()) return;
+          if (result.status !== 'ignored') window.toastPalMessage?.(result.status === 'acknowledged'
+            ? 'Secure submission acknowledged. Saved requests remain available for verification in secure history.'
+            : 'Submission not confirmed. Keep this form open and explicitly check saved requests in secure history. Do not resend.');
+          return;
+        }
+        if (form) {
+          const key = form.dataset.saveKey;
+          if (key) {
+            if (typeof window.savePalFormLocally === 'function') {
+              draftSaved = window.savePalFormLocally(key, data) === true;
+            } else {
+              if (typeof window.palSensitiveOrdinaryRecord !== 'function' || window.palSensitiveOrdinaryRecord({ formKey:key, documentData:data })) return;
+              localStorage.setItem('pal-' + key, JSON.stringify(data));
+              draftSaved = true;
+            }
           }
         }
-      }
-      try {
+        if (window.capturePalDraftPageAccess && isLinkedInspection(form?.dataset.saveKey,active.id) && !draftSaved) {
+          window.toastPalMessage?.('Submission stopped: a local draft was not saved. Keep this form open and check your account or device storage.');
+          return;
+        }
         const employeeCenterRoute = new URLSearchParams(window.location.search).get('employeeCenter') === '1';
+        const submissionKind = { formKey: form?.dataset.saveKey || '', sourcePageId: active.id || '',
+          formTitle: active.querySelector('.form-head h2, h2, h1')?.textContent?.trim() || '' };
+        if (!canUseLegacyFieldForm(submissionKind)) {
+          if (typeof window.toastPalMessage === 'function') window.toastPalMessage(LEGACY_INCIDENT_UNAVAILABLE);
+          return;
+        }
         if (employeeCenterRoute) {
           if (new URLSearchParams(window.location.search).get('reuse') === '1' && !document.getElementById('pal-reuse-review-confirm')?.checked) {
             if (typeof window.toastPalMessage === 'function') window.toastPalMessage('Review the copied inspection and check the confirmation before submitting.');
@@ -5980,18 +6385,23 @@ applyProjectSelectionFromStorage();
           }
           const hints = getDocumentProjectHints(data);
           const title = active.querySelector('.form-head h2, h2, h1')?.textContent?.trim() || 'PAL Safety Document';
+          if (!reuseFresh()) return;
           const result = await submitEmployeeFieldFormCallable({
             formKey: form?.dataset.saveKey || active.id || '', formTitle: title,
             projectName: hints.projectName, jobNumber: hints.jobNumber,
             submittedByName: hints.submittedBy || palCurrentUser?.displayName || palCurrentUser?.email || '', documentData: data
           });
+          if (!reuseFresh()) return;
           const savedProject = result.data || {};
           if (typeof window.toastPalMessage === 'function') window.toastPalMessage('Submitted to ' + (savedProject.projectName || 'PAL project') + '.');
-          sessionStorage.removeItem('pal-employee-form-reuse');
-          window.setTimeout(() => { window.location.href = 'projects.html?employeeCenter=1&tab=history'; }, 700);
+          if (!reuseFresh()) return;
+          if (!reuseRoute) sessionStorage.removeItem('pal-employee-form-reuse');
+          window.setTimeout(() => { if (reuseFresh()) window.location.href = 'projects.html?employeeCenter=1&tab=history'; }, 700);
           return;
         }
         const project = await findProjectForDocument(data);
+        if (!fieldWorkflowWriteAllowed(PAL_FIELD_WORKFLOW_DELIVERY_MODE,'legacy')) return;
+        if (!reuseFresh()) return;
         if (!project?.id) {
           if (typeof window.toastPalMessage === 'function') {
             window.toastPalMessage('Enter the exact project name or PAL job number before submitting.');
@@ -6015,16 +6425,20 @@ applyProjectSelectionFromStorage();
           localSubmittedAt: new Date().toISOString(),
           documentData: data
         };
+        if (!reuseFresh()) return;
         await addDoc(collection(db, 'projects', project.id, 'fieldForms'), payload);
+        if (!reuseFresh()) return;
         setStoredCurrentProject(project);
         if (typeof window.toastPalMessage === 'function') window.toastPalMessage('Submitted to ' + (project.name || 'project') + '.');
       } catch (err) {
-        console.error('Submit to project failed', err);
+        if (!reuseFresh()) return;
+        console.error('Submit to project failed.');
         if (typeof window.toastPalMessage === 'function') {
           const code = String(err?.code || '');
-          window.toastPalMessage(code.includes('not-found') ? 'No PAL project matched that name or job number. Check the project information and try again.' : code.includes('unauthenticated') ? 'Sign in to My PAL again before submitting.' : 'Saved on this device. The project submission did not complete—check the project name and connection.');
+          window.toastPalMessage(code.includes('not-found') ? 'No PAL project matched that name or job number. Check the project information and try again.' : code.includes('unauthenticated') ? 'Sign in to My PAL again before submitting.' : draftSaved ? 'Saved on this device. The project submission did not complete—check the project name and connection.' : 'The project submission did not complete and a local draft was not saved. Keep this form open and check device storage and connection.');
         }
       } finally {
+        palDocumentSubmissionInFlight = false;
         if (submitButton) {
           submitButton.disabled = false;
           submitButton.textContent = 'Submit to Project';
@@ -6343,19 +6757,24 @@ applyProjectSelectionFromStorage();
     try {
       const active = document.querySelector('.page.active');
       if (!active) return;
+      const reuseFresh = window.capturePalReusePageAccess(active);
+      if (!reuseFresh()) return;
       const form = active.querySelector('form[data-save-key]');
       if (!form) return;
       const key = form.dataset.saveKey;
       if (!key) return;
       const data = typeof formToJSON === 'function' ? formToJSON(form) : Object.fromEntries(new FormData(form).entries());
+      if (!reuseFresh()) return;
       if (typeof savePalFormLocally === 'function') {
         savePalFormLocally(key, data);
       } else {
+        if (typeof window.palSensitiveOrdinaryRecord !== 'function' || window.palSensitiveOrdinaryRecord({ formKey:key, documentData:data })) return;
         localStorage.setItem('pal-' + key, JSON.stringify(data));
       }
     } catch(e) {}
   }
   function openPalDocumentPreview(autoPrint){
+    if (!window.capturePalReusePageAccess(document.querySelector('.page.active'))()) return;
     if (typeof openCleanPrintWindow === 'function') {
       openCleanPrintWindow(!!autoPrint);
     } else if (typeof printPage === 'function') {
@@ -6373,8 +6792,11 @@ applyProjectSelectionFromStorage();
     openPalDocumentPreview(true);
   };
   window.palShareDocument = async function(){
+    const reuseFresh = window.capturePalReusePageAccess(document.querySelector('.page.active'));
+    if (!reuseFresh()) return;
     saveActiveFormSilently();
     const cleanTitle = typeof getCleanDocumentTitle === 'function' ? getCleanDocumentTitle().replace(/-/g, ' ') : 'PAL Safety Document';
+    if (!reuseFresh()) return;
     if (navigator.share) {
       try {
         await navigator.share({ title: cleanTitle, text: cleanTitle + ' - PAL Safety Hub' });
@@ -6383,7 +6805,7 @@ applyProjectSelectionFromStorage();
         if (err && err.name === 'AbortError') return;
       }
     }
-    openPalDocumentPreview();
+    if (reuseFresh()) openPalDocumentPreview();
   };
   window.standardizePalFormFooters = function(){
     document.querySelectorAll('.sticky-actions').forEach(function(bar){

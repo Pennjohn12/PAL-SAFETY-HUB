@@ -4,29 +4,29 @@ export function ticketLaborRowHTML(row = {}) {
   return `
     <td><input class="tl-name" value="${esc(row.name || "")}" placeholder="Name / classification"></td>
     <td><input class="tl-trade" value="${esc(row.trade || "")}" placeholder="Trade"></td>
-    <td><input type="number" step="0.25" class="tl-st" value="${row.st || ""}" oninput="updateTicketGrandTotal()"></td>
-    <td><input type="number" step="0.25" class="tl-ot" value="${row.ot || ""}" oninput="updateTicketGrandTotal()"></td>
-    <td><input type="number" step="0.25" class="tl-dt" value="${row.dt || ""}" oninput="updateTicketGrandTotal()"></td>
-    <td><input type="number" step="0.01" class="tl-rate" value="${row.rate || ""}" oninput="updateTicketGrandTotal()" placeholder="0.00"></td>
+    <td><input type="number" step="0.25" class="tl-st" value="${esc(row.st || "")}" oninput="updateTicketGrandTotal()"></td>
+    <td><input type="number" step="0.25" class="tl-ot" value="${esc(row.ot || "")}" oninput="updateTicketGrandTotal()"></td>
+    <td><input type="number" step="0.25" class="tl-dt" value="${esc(row.dt || "")}" oninput="updateTicketGrandTotal()"></td>
+    <td><input type="number" step="0.01" class="tl-rate" value="${esc(row.rate || "")}" oninput="updateTicketGrandTotal()" placeholder="0.00"></td>
     <td><input class="tl-total" readonly value="$0.00"></td>
     <td><button type="button" class="row-btn" onclick="removeTicketRow(this)">Remove</button></td>`;
 }
 
 export function ticketMaterialRowHTML(row = {}) {
   return `
-    <td><input type="number" step="0.01" class="tm-qty" value="${row.qty || ""}" oninput="updateTicketGrandTotal()"></td>
+    <td><input type="number" step="0.01" class="tm-qty" value="${esc(row.qty || "")}" oninput="updateTicketGrandTotal()"></td>
     <td><input class="tm-unit" value="${esc(row.unit || "")}" placeholder="EA / bags"></td>
     <td><input class="tm-desc" value="${esc(row.description || "")}" placeholder="Material description"></td>
-    <td><input type="number" step="0.01" class="tm-cost" value="${row.unitCost || ""}" oninput="updateTicketGrandTotal()" placeholder="0.00"></td>
+    <td><input type="number" step="0.01" class="tm-cost" value="${esc(row.unitCost || "")}" oninput="updateTicketGrandTotal()" placeholder="0.00"></td>
     <td><input class="tm-total" readonly value="$0.00"></td>
     <td><button type="button" class="row-btn" onclick="removeTicketRow(this)">Remove</button></td>`;
 }
 
 export function ticketEquipmentRowHTML(row = {}) {
   return `
-    <td><input type="number" step="0.01" class="te-qty" value="${row.qty || ""}" oninput="updateTicketGrandTotal()"></td>
+    <td><input type="number" step="0.01" class="te-qty" value="${esc(row.qty || "")}" oninput="updateTicketGrandTotal()"></td>
     <td><input class="te-desc" value="${esc(row.description || "")}" placeholder="Lift / dumpster / rental"></td>
-    <td><input type="number" step="0.01" class="te-rate" value="${row.rate || ""}" oninput="updateTicketGrandTotal()" placeholder="0.00"></td>
+    <td><input type="number" step="0.01" class="te-rate" value="${esc(row.rate || "")}" oninput="updateTicketGrandTotal()" placeholder="0.00"></td>
     <td><input class="te-total" readonly value="$0.00"></td>
     <td><button type="button" class="row-btn" onclick="removeTicketRow(this)">Remove</button></td>`;
 }

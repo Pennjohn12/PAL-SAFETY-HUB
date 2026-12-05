@@ -18,8 +18,19 @@ service firebase.storage {
         : {};
     }
 
+    function activeProfile() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && (!('disabled' in profile()) || profile().disabled == false)
+        && profile().role != 'disabled'
+        && profile().accessLevel != 'disabled'
+        && (!('status' in profile()) || profile().status == 'active')
+        && (!('accountState' in profile()) || profile().accountState == 'active');
+    }
+
     function isBootstrapAdmin() {
-      return userEmail() in [
+      return signedIn() && request.auth.token.email_verified == true && userEmail() in [
         'jvpanettiere@gmail.com',
         'jvpanettiere@outlook.com',
         'adilorenzo@palcorp.com',
@@ -30,7 +41,7 @@ service firebase.storage {
     }
 
     function isAdmin() {
-      return signedIn() && (
+      return activeProfile() && (
         isBootstrapAdmin() ||
         profile().admin == true ||
         profile().isAdmin == true ||
@@ -40,7 +51,7 @@ service firebase.storage {
     }
 
     function isOffice() {
-      return signedIn() && (
+      return activeProfile() && (
         isAdmin() ||
         profile().role in ['office', 'project manager', 'project_manager'] ||
         profile().accessLevel == 'office'
@@ -48,7 +59,7 @@ service firebase.storage {
     }
 
     function isStaff() {
-      return signedIn() && (
+      return activeProfile() && (
         isOffice() ||
         profile().role in ['foreman', 'supervisor'] ||
         profile().accessLevel in ['foreman', 'supervisor']
@@ -60,7 +71,7 @@ service firebase.storage {
     }
 
     function isProjectMember(projectId) {
-      return signedIn() && (
+      return activeProfile() && (
         isOffice() ||
         projectData(projectId).createdBy == request.auth.uid ||
         (projectData(projectId).memberUids is list && request.auth.uid in projectData(projectId).memberUids) ||
@@ -100,16 +111,33 @@ service firebase.storage {
     }
 
     match /newHireIntakes/{intakeId}/{folder}/{fileName} {
-      // Public intake upload links use unguessable intake IDs.
       allow read: if isOffice();
-      allow write: if (
-        isOffice() ||
-        folder in [
-          'certUploads',
-          'payrollIdUploads'
-        ]
-      ) && isSafeUpload(25 * 1024 * 1024);
+      // Public intake uploads use server-created, one-file resumable grants and
+      // never receive direct client Storage permission.
+      allow write: if isOffice() && isSafeUpload(25 * 1024 * 1024);
       allow delete: if false;
+    }
+
+    match /quarantine/newHireIntakes/{intakeId}/{folder}/{fileName} {
+      // Quarantined public files are inaccessible to every browser, including
+      // Office. Only trusted backend validation/cleanup may touch this path.
+      allow read, write, delete: if false;
+    }
+
+    // Package 8 defines no browser-owned Storage surface. Reserve the
+    // server collection names fail-closed in case similarly named objects
+    // are introduced accidentally.
+    match /employeeIdentityLinks/{allPaths=**} {
+      allow read, write, delete: if false;
+    }
+    match /employeeIdentityClaims/{allPaths=**} {
+      allow read, write, delete: if false;
+    }
+    match /employeeIdentityOperations/{allPaths=**} {
+      allow read, write, delete: if false;
+    }
+    match /employeeIdentityAudit/{allPaths=**} {
+      allow read, write, delete: if false;
     }
 
     match /{allPaths=**} {
