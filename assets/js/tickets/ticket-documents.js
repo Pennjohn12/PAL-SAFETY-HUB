@@ -34,16 +34,16 @@ export function ticketPaperHTML(ticket = {}) {
     <tr>
       <td>${esc(row.name || "")}</td>
       <td>${esc(row.trade || "")}</td>
-      <td>${row.st || ""}</td>
-      <td>${row.ot || ""}</td>
-      <td>${row.dt || ""}</td>
+      <td>${esc(row.st || "")}</td>
+      <td>${esc(row.ot || "")}</td>
+      <td>${esc(row.dt || "")}</td>
       <td>${money(row.rate || 0)}</td>
       <td>${money(row.total || 0)}</td>
     </tr>`).join("") || '<tr><td colspan="7">No labor listed</td></tr>';
 
   const materialRows = (ticket.materials || []).map(row => `
     <tr>
-      <td>${row.qty || ""}</td>
+      <td>${esc(row.qty || "")}</td>
       <td>${esc(row.unit || "")}</td>
       <td>${esc(row.description || "")}</td>
       <td>${money(row.unitCost || 0)}</td>
@@ -52,18 +52,14 @@ export function ticketPaperHTML(ticket = {}) {
 
   const equipmentRows = (ticket.equipment || []).map(row => `
     <tr>
-      <td>${row.qty || ""}</td>
+      <td>${esc(row.qty || "")}</td>
       <td>${esc(row.description || "")}</td>
       <td>${money(row.rate || 0)}</td>
       <td>${money(row.total || 0)}</td>
     </tr>`).join("") || '<tr><td colspan="4">No equipment listed</td></tr>';
 
-  const contractorSignature = ticket.contractorSignature
-    ? `<img src="${ticket.contractorSignature}" style="max-height:55px;max-width:100%;">`
-    : "<br><br>";
-  const palSignature = ticket.palSignature
-    ? `<img src="${ticket.palSignature}" style="max-height:55px;max-width:100%;">`
-    : "<br><br>";
+  const contractorSignature = ticketSignatureHTML(ticket.contractorSignature);
+  const palSignature = ticketSignatureHTML(ticket.palSignature);
 
   return `
     <div class="ticket-paper">
@@ -122,4 +118,15 @@ export function ticketPaperHTML(ticket = {}) {
 
 function ticketTotalRow(label, value) {
   return `<div class="ticket-total-row"><span>${esc(label)}</span><span>${money(value || 0)}</span></div>`;
+}
+
+function ticketSignatureHTML(value) {
+  if (!value) return "<br><br>";
+  // Both the drawn and typed signing paths generate inline PNG images. Reject
+  // arbitrary URLs/markup; preserve the stored value and show an explicit warning.
+  if (typeof value !== "string" || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+      || (value.length - "data:image/png;base64,".length) % 4 !== 0) {
+    return '<span>Signature image unavailable</span>';
+  }
+  return `<img src="${esc(value)}" style="max-height:55px;max-width:100%;">`;
 }

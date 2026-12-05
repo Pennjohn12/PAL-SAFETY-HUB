@@ -4350,6 +4350,7 @@ import { certificationCivilDay, certificationDaysUntil, selectCurrentCertificati
     ticketFileName,
     ticketPaperHTML
   } from "./assets/js/tickets/ticket-documents.js";
+  import { isTicketReference, renderTicketCards } from "./assets/js/tickets/ticket-cards.js";
   import {
     generateSecureToken,
     getShareableProjectsPageUrl as buildShareableProjectsPageUrl,
@@ -12706,24 +12707,10 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
         return;
       }
 
-      listEl.innerHTML = data.tickets
+      const tickets = data.tickets
         .slice()
-        .sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')))
-        .map(t => `
-          <div class="ticket-card project-record-tab" tabindex="0" onclick="openTicketDetail('${currentProject.id}','${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
-            <div class="ticket-card-head">
-              <div>
-                <h4>${esc(t.ticketNo || 'Extra Work Ticket')}</h4>
-                <div class="ticket-meta">
-                  ${t.date ? `<span> ${esc(t.date)}</span>` : ''}
-                  ${t.status ? `<span> ${esc(t.status)}</span>` : ''}
-                  ${t.authorizedBy ? `<span> ${esc(t.authorizedBy)}</span>` : ''}
-                </div>
-              </div>
-              <div class="ticket-total">${money(t.grandTotal || 0)}</div>
-            </div>
-          </div>
-        `).join('');
+        .sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')));
+      renderTicketCards(listEl, tickets, { projectId: currentProject.id, projectView: true, onOpen: openTicketDetail });
     }
   }
 
@@ -12858,23 +12845,7 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
       list.innerHTML = '<div class="empty-state"><div class="icon"></div><h3>No extra work tickets found</h3><p>Tap New Ticket to create one and link it to a project.</p></div>';
       return;
     }
-    list.innerHTML = tickets.map(t => `
-      <div class="ticket-card" onclick="openTicketDetail('${esc(t.projectId)}','${esc(t.id)}')">
-        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">
-          <div>
-            <h4>${esc(t.ticketNo || 'Extra Work Ticket')}</h4>
-            <div class="ticket-meta">
-              <span> ${esc(t.projectName || 'Project')}</span>
-              ${t.projectJobNumber ? `<span> ${esc(t.projectJobNumber)}</span>` : ''}
-              ${t.date ? `<span> ${esc(t.date)}</span>` : ''}
-              ${t.authorizedBy ? `<span> ${esc(t.authorizedBy)}</span>` : ''}${t.status ? `<span> ${esc(t.status)}</span>` : ''}
-            </div>
-          </div>
-          <div class="ticket-total">${money(t.grandTotal || 0)}</div>
-        </div>
-        ${t.description ? `<p style="margin-top:10px;color:var(--text);font-size:14px;line-height:1.45;">${esc(t.description).slice(0,180)}${String(t.description).length > 180 ? '...' : ''}</p>` : ''}
-      </div>
-    `).join('');
+    renderTicketCards(list, tickets, { onOpen: openTicketDetail });
   }
 
 
@@ -13177,7 +13148,15 @@ if ((palPublicStartParam || palPublicNoLoginParam) && (!publicNewHireIntakeId ||
     btn.disabled=false; btn.textContent='Save Ticket';
   }
 
-  function openTicketDetail(projectId,ticketId){ const project=allProjects.find(p=>p.id===projectId); const ticket=(project?.extraTickets||[]).find(t=>t.id===ticketId); if(!ticket){toast('Ticket not found yet. Try refresh.');return;} selectedTicket={...ticket,projectId,projectName:project?.name||ticket.projectName||'',projectJobNumber:project?.jobNumber||ticket.projectJobNumber||''}; document.getElementById('ticket-detail-grid').innerHTML=ticketPaperHTML(selectedTicket); document.getElementById('modal-ticket-detail').classList.add('open'); }
+  function openTicketDetail(projectId, ticketId) {
+    const project = isTicketReference(projectId, ticketId) ? allProjects.find(p => p.id === projectId) : null;
+    const tickets = Array.isArray(project?.extraTickets) ? project.extraTickets : [];
+    const ticket = tickets.find(t => t?.id === ticketId);
+    if (!ticket) { toast('Ticket not found yet. Try refresh.'); return; }
+    selectedTicket = { ...ticket, projectId, projectName: project.name || ticket.projectName || '', projectJobNumber: project.jobNumber || ticket.projectJobNumber || '' };
+    document.getElementById('ticket-detail-grid').innerHTML = ticketPaperHTML(selectedTicket);
+    document.getElementById('modal-ticket-detail').classList.add('open');
+  }
   function editSelectedTicket(){ if(!selectedTicket){toast('Open a ticket first.'); return;} closeModal('modal-ticket-detail'); openExtraWorkTicketModal(selectedTicket.projectId, selectedTicket); }
   function printTicketDetail(){ if(!selectedTicket)return; const w=window.open('','_blank'); if(!w){toast('Popup blocked. Allow popups to print ticket.');return;} w.document.write(ticketDocumentHTML(selectedTicket, true)); w.document.close(); }
   function downloadTicketDetail(){ if(!selectedTicket){toast('Open a ticket first.');return;} downloadHtmlDocument(ticketFileName(selectedTicket, 'ticket'), ticketDocumentHTML(selectedTicket, false), 'Ticket saved to files.'); }
